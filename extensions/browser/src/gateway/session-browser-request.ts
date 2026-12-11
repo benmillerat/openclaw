@@ -146,7 +146,19 @@ export const handleSessionBrowserGatewayRequest: GatewayRequestHandlers[string] 
           respond(true, {
             running: true,
             tabs: tabs.filter((entry) => entry.targetId === tab.targetId),
+            canAutoResizeViewport: true,
           });
+          return;
+        }
+        const viewer =
+          params.path === "/act" &&
+          params.body?.kind === "resize" &&
+          typeof params.query?.operatorInput === "boolean"
+            ? client?.connectionSignal
+            : undefined;
+        const owner = resource.viewportOwner;
+        if (viewer && !params.query?.operatorInput && owner && !owner.aborted && owner !== viewer) {
+          respond(true, { ok: true, resized: false });
           return;
         }
         const binding = { kind: "tab" as const, tabId: 0, ...tab };
@@ -207,6 +219,9 @@ export const handleSessionBrowserGatewayRequest: GatewayRequestHandlers[string] 
             ),
           );
           return;
+        }
+        if (viewer) {
+          resource.viewportOwner = viewer;
         }
         respond(true, result.body);
       },

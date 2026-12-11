@@ -1,8 +1,11 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { resizeBrowserViewport } from "./browser-client.ts";
 import {
+  createBrowserClient,
+  createView,
   setupBrowserPanelTestCleanup,
   stubScreenshotMedia,
+  TestBrowserPanelHost,
   type BrowserRequestEnvelope,
 } from "./browser-panel-controller-test-support.ts";
 import { panelScenario } from "./browser-panel-stream.test-support.ts";
@@ -64,6 +67,53 @@ it.each([false, true, undefined])(
     controller.suspendView();
   },
 );
+
+it("lets a different session viewer resize without fighting the next frame", async () => {
+  const resizes: BrowserRequestEnvelope[] = [];
+  const { client } = createBrowserClient(
+    async (request) => {
+      if (request.body?.kind === "resize") {
+        resizes.push(request);
+      }
+      return { ok: true };
+    },
+    { sessionScoped: true },
+  );
+  const host = new TestBrowserPanelHost(client);
+  host.dashboardTarget = { name: "shared", sessionKey: "s", instanceId: "i", sessionScoped: true };
+  const panel = host.createPanel();
+  panel.synchronizeClient();
+  panel.activeTargetId = targetId;
+  panel.canAutoResizeViewport = true;
+  const frame = (width: number) =>
+    panel.setState("view", {
+      ...createView(targetId),
+      metrics: { cssWidth: width, cssHeight: 800, url, title: "Test" },
+    });
+  frame(1280);
+  panel.handleViewportResize(450, 800);
+  await vi.advanceTimersByTimeAsync(300);
+  expect(resizes).toHaveLength(1);
+  frame(450);
+  await vi.advanceTimersByTimeAsync(300);
+  frame(700);
+  await vi.advanceTimersByTimeAsync(600);
+  expect(resizes).toHaveLength(1);
+  panel.activateViewport();
+  await vi.advanceTimersByTimeAsync(300);
+  expect(resizes[1]).toMatchObject({
+    body: { kind: "resize", width: 450, height: 800 },
+    query: { operatorInput: true },
+  });
+  frame(450);
+  panel.activateViewport();
+  await vi.advanceTimersByTimeAsync(300);
+  expect(resizes).toHaveLength(2);
+  panel.handleViewportResize(640, 800);
+  await vi.advanceTimersByTimeAsync(300);
+  expect(resizes[2]).toMatchObject({ body: { width: 640 }, query: { operatorInput: true } });
+  panel.suspendView();
+});
 
 it("drops a debounced resize when the dock closes before it fires", async () => {
   const { host, controller, actions } = scenario({ resize: () => ({ ok: true }) }, targetId);

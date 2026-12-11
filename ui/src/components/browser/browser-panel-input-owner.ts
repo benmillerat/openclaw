@@ -68,6 +68,7 @@ interface BrowserPanelInputHost extends BrowserPanelStateWriter<
     refreshView?: boolean,
   ): Promise<boolean>;
   reportError(error: unknown): void;
+  activateViewport(): void;
   exitCaptureModes(): void;
 }
 
@@ -204,6 +205,7 @@ export class BrowserPanelInputOwner {
       return false;
     }
     // Coalesced deltas scroll whatever sits under the pointer when they flush.
+    this.host.activateViewport();
     this.scrollPoint = point;
     const epoch = this.host.operations.epoch;
     // Match the live stream's frame cadence; screenshot fallback keeps its lower request rate.
@@ -419,6 +421,7 @@ export class BrowserPanelInputOwner {
     } else if (this.focusUncertain) {
       return;
     }
+    this.host.activateViewport();
     this.queuedInputs.push({ input, targetId });
     if (!this.inputFlight) {
       const flight = this.flushInputs(this.inputGeneration);

@@ -215,7 +215,7 @@ export class BrowserPanelStream {
   private dimensions() {
     const { stage, viewport } = this.host.input.elements;
     const width =
-      stage?.clientWidth || viewport?.clientWidth || this.host.observedViewportSize?.width || 1280;
+      viewport?.clientWidth || stage?.clientWidth || this.host.observedViewportSize?.width || 1280;
     const height = viewport?.clientHeight || this.host.observedViewportSize?.height || width;
     const ratio = globalThis.devicePixelRatio || 1;
     return {

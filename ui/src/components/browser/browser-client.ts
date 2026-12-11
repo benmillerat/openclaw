@@ -535,6 +535,7 @@ export async function sendBrowserOperatorInput(
 export async function resizeBrowserViewport(
   client: BrowserRequestClient,
   params: { targetId: string; width: number; height: number },
+  operatorInput = false,
 ) {
   await browserAction(
     client,
@@ -544,7 +545,7 @@ export async function resizeBrowserViewport(
       width: Math.round(params.width),
       height: Math.round(params.height),
     },
-    false,
+    operatorInput,
   );
 }
 

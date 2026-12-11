@@ -54,6 +54,7 @@ it.runIf(process.env.OPENCLAW_BROWSER_SNAPSHOT_E2E === "1")(
       const { handle: firstOwned, page: first } = await create(0);
       const { page: second } = await create(1);
       expect(first.context()).not.toBe(second.context());
+      expect(first.viewportSize()).toBeNull();
       expect(receivedCookies).toEqual(["", ""]);
       expect(await first.context().cookies(url)).toEqual([]);
       expect(await second.context().cookies(url)).toEqual([]);

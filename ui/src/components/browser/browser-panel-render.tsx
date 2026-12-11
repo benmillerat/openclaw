@@ -158,6 +158,13 @@ function BrowserEmptyState(props: BrowserEmptyProps) {
 }
 
 function ViewportContent(props: ControllerProps & BrowserEmptyProps & { emptyError: boolean }) {
+  const stageStyle = () => {
+    const image = props.controller.view?.image;
+    if (props.controller.host.dashboardTarget?.sessionScoped && image?.naturalHeight) {
+      return { "max-width": `calc(100cqh * ${image.naturalWidth / image.naturalHeight})` };
+    }
+    return undefined;
+  };
   const remoteInput = () =>
     props.controller.native.activeTab ? undefined : props.controller.input;
   onSettled(() => {
@@ -253,7 +260,11 @@ function ViewportContent(props: ControllerProps & BrowserEmptyProps & { emptyErr
         <BrowserEmptyState agentId={props.agentId} mobilePresentation={props.mobilePresentation} />
       </Match>
       <Match when={Boolean(props.controller.view)}>
-        <div class="bp-stage" ref={(element) => (props.controller.input.elements.stage = element)}>
+        <div
+          class="bp-stage"
+          style={stageStyle()}
+          ref={(element) => (props.controller.input.elements.stage = element)}
+        >
           <img
             class="bp-shot"
             src={props.controller.view!.dataUrl}
@@ -420,7 +431,12 @@ export function BrowserPanelChrome(
           })
         : undefined;
     // SAFETY: Native wheel events are WheelEvents; cancel local scrolling before they bubble.
-    const handleWheel = (event: Event) => remoteInput()?.handleWheel(event as WheelEvent);
+    const handleWheel = (event: Event) => {
+      if (event.target === viewport && controller.host.dashboardTarget?.sessionScoped) {
+        return;
+      }
+      remoteInput()?.handleWheel(event as WheelEvent);
+    };
     const stopWheel = listen(viewport, "wheel", handleWheel, { passive: false });
     return () => {
       stopResize?.();
@@ -514,6 +530,8 @@ export function BrowserPanelChrome(
   return (
     <section
       class={["bp", `bp--${props.embedded ? "embedded" : props.dock}`]}
+      onClick={() => props.controller.activateViewport()}
+      onKeyDown={() => props.controller.activateViewport()}
       style={
         props.embedded
           ? undefined
@@ -551,7 +569,10 @@ export function BrowserPanelChrome(
       <div
         ref={(element) => (props.controller.input.elements.viewport = element)}
         id={panelId}
-        class="bp-viewport"
+        class={[
+          "bp-viewport",
+          { "bp-viewport--session": props.controller.host.dashboardTarget?.sessionScoped },
+        ]}
         role="tabpanel"
         aria-hidden="false"
         aria-labelledby={

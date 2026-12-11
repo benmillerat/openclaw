@@ -28,9 +28,10 @@ const current = () => {
     throw new Error("access revoked");
   }
 };
-async function request(path: string, params: Params = {}) {
+async function request(path: string, params: Params = {}, connectionSignal?: AbortSignal) {
   const respond = vi.fn();
   await handleSessionBrowserGatewayRequest({
+    client: { connectionSignal },
     params: {
       sessionKey,
       agentId: "main",
@@ -122,6 +123,35 @@ it.each([
   expect(m.access).not.toHaveBeenCalled();
 });
 
+it("follows one session viewer until another interacts or the first disconnects", async () => {
+  const member = new AbortController();
+  const admin = new AbortController();
+  const fit = (viewer: AbortController, width: number, operatorInput = false) =>
+    request(
+      "/act",
+      {
+        body: { kind: "resize", width, height: 900 },
+        query: { operatorInput },
+      },
+      viewer.signal,
+    );
+
+  await fit(member, 450);
+  const passive = await fit(admin, 710);
+  expect(passive).toHaveBeenCalledWith(true, { ok: true, resized: false });
+  m.dispatch.mockResolvedValueOnce({ status: 400, body: { error: "Resize failed" } });
+  await fit(admin, 680, true);
+  await request("/act", { body: { kind: "resize", width: 610, height: 900 } }, admin.signal);
+  await fit(member, 510);
+  await fit(admin, 710, true);
+  await fit(member, 520);
+  admin.abort();
+  await fit(member, 540);
+  expect(m.dispatch.mock.calls.map(([call]) => call.body.width)).toEqual([
+    450, 680, 610, 510, 710, 540,
+  ]);
+});
+
 it("passes a synchronous final fence to navigation and interaction dispatch", async () => {
   const events: string[] = [];
   m.dispatch.mockImplementationOnce(async ({ assertCurrent }) => {
@@ -177,6 +207,7 @@ it.each([
     expect(respond).toHaveBeenCalledWith(true, {
       running: true,
       tabs: [{ targetId: "isolated-tab", title: "Review" }],
+      canAutoResizeViewport: true,
     });
     expect(m.dispatch).not.toHaveBeenCalled();
   }

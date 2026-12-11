@@ -569,7 +569,7 @@ export async function createPageViaPlaywright(
   }
   assertCurrent();
   const context = opts.isolatedContext
-    ? await browser.newContext({ acceptDownloads: false })
+    ? await browser.newContext({ acceptDownloads: false, viewport: null })
     : (browser.contexts()[0] ?? (await browser.newContext()));
   let page: Page | undefined;
   const close = async () => {

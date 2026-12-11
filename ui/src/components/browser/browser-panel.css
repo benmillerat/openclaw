@@ -315,6 +315,14 @@ openclaw-browser-panel {
     position: relative;
     width: 100%;
   }
+  .bp-viewport--session {
+    container-type: size;
+    overflow: clip;
+  }
+  .bp-viewport--session .bp-stage {
+    flex: none;
+    align-self: center;
+  }
   .bp-select-layer {
     position: absolute;
     inset: 0;

@@ -1,11 +1,14 @@
 import type { NativeBrowserTab } from "../../app/native-browser-bridge.ts";
 import { resizeBrowserViewport, type BrowserRequestClient } from "./browser-client.ts";
-import type { BrowserPanelOperations } from "./browser-panel-operation-ownership.ts";
+import type {
+  BrowserPanelHost,
+  BrowserPanelOperations,
+} from "./browser-panel-operation-ownership.ts";
 import type { BrowserPanelStream } from "./browser-panel-stream.ts";
 import type { BrowserPanelView } from "./browser-panel-surface.ts";
 
 interface BrowserPanelViewportHost {
-  readonly host: { browserPanelIsOpen(): boolean };
+  readonly host: Pick<BrowserPanelHost, "browserPanelIsOpen" | "dashboardTarget">;
   readonly native: { readonly activeTab: NativeBrowserTab | undefined };
   readonly activeTargetId: string | null;
   readonly canAutoResizeViewport: boolean;
@@ -35,6 +38,7 @@ export class BrowserPanelViewportOwner {
     acknowledged: boolean;
   } | null = null;
   private resizing = false;
+  private sessionFit: "auto" | "input" | "matched" | undefined = "auto";
   private timer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(private readonly controller: BrowserPanelViewportHost) {}
@@ -43,11 +47,28 @@ export class BrowserPanelViewportOwner {
     clearTimeout(this.timer);
     this.timer = undefined;
     this.lastResize = null;
+    this.sessionFit = "auto";
+  }
+
+  activate(): void {
+    if (this.controller.host.dashboardTarget?.sessionScoped) {
+      this.sessionFit = "input";
+      this.schedule();
+    }
   }
 
   captured(): void {
     const request = this.lastResize;
     const view = this.controller.view;
+    if (
+      this.sessionFit === "matched" &&
+      view?.metrics &&
+      this.observedViewportSize &&
+      (Math.abs(view.metrics.cssWidth - this.observedViewportSize.width) > 1 ||
+        Math.abs(view.metrics.cssHeight - this.observedViewportSize.height) > 1)
+    ) {
+      this.sessionFit = undefined;
+    }
     if (
       request &&
       view?.targetId === request.targetId &&
@@ -62,6 +83,7 @@ export class BrowserPanelViewportOwner {
   }
 
   resize(width: number, height: number): void {
+    this.sessionFit = this.sessionFit === "matched" ? "input" : (this.sessionFit ?? "auto");
     this.observedViewportSize = { width, height };
     clearTimeout(this.timer);
     this.timer = undefined;
@@ -70,6 +92,8 @@ export class BrowserPanelViewportOwner {
 
   private schedule(): void {
     if (
+      (this.controller.host.dashboardTarget?.sessionScoped &&
+        (!this.sessionFit || this.sessionFit === "matched")) ||
       !this.controller.canAutoResizeViewport ||
       this.controller.native.activeTab ||
       !this.controller.host.browserPanelIsOpen() ||
@@ -94,6 +118,8 @@ export class BrowserPanelViewportOwner {
       ) {
         return;
       }
+      const operatorInput = this.sessionFit === "input";
+      this.sessionFit = undefined;
       const width = Math.min(
         MAX_VIEWPORT_DIMENSION,
         Math.max(MIN_VIEWPORT_DIMENSION, Math.round(observed.width)),
@@ -110,6 +136,9 @@ export class BrowserPanelViewportOwner {
         Math.abs(remoteWidth - width) <= 1 &&
         Math.abs(remoteHeight - height) <= 1
       ) {
+        if (operatorInput) {
+          this.sessionFit = "matched";
+        }
         this.lastResize = null;
         return;
       }
@@ -117,6 +146,7 @@ export class BrowserPanelViewportOwner {
       // Suppress an unchanged refusal, not a later resize by another browser user.
       if (
         previous?.targetId === targetId &&
+        !operatorInput &&
         !previous.acknowledged &&
         previous.width === width &&
         previous.height === height &&
@@ -138,7 +168,9 @@ export class BrowserPanelViewportOwner {
       this.resizing = true;
       void this.controller
         // Viewport sync is not the person's action, so it leaves their error visible.
-        .runAction((client) => resizeBrowserViewport(client, request), true, { passive: true })
+        .runAction((client) => resizeBrowserViewport(client, request, operatorInput), true, {
+          passive: true,
+        })
         .then((current) => {
           if (current) {
             this.controller.stream.resize(true);

@@ -38,6 +38,7 @@ export type SessionBrowserDashboard = {
   session: SessionBrowserAuthority["target"];
   paused: boolean;
   page?: PlaywrightOwnedPage;
+  viewportOwner?: AbortSignal;
   signal: AbortSignal;
   assertCurrent: () => void;
   assertDefinitionCurrent: () => Promise<void>;
