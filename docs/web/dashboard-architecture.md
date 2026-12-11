@@ -288,7 +288,8 @@ See [Show a website fullscreen](/web/dashboards#show-a-website-fullscreen).
 
 The Browser plugin advertises `browser:dashboard` to operators with Browser
 access. Its saved props contain an HTTP(S) URL and optional local managed
-profile. The native renderer reuses the Browser panel's streamed viewport and
+profile. With `sessionScoped: true`, the URL may also be `about:blank` and
+the profile is always the default local managed profile. The native renderer reuses the Browser panel's streamed viewport and
 input path, fixed to the dashboard's exact browser target. Ordinary Browser
 preview results do not replace this dashboard presentation.
 
@@ -309,8 +310,11 @@ Calls resolve the current definition
 and revalidate the association through the existing browser route/profile
 admission before acting. A saved target ID alone is not authority.
 
-The existing `browser.request` transport carries the dashboard identity for
-Control UI requests. The model-facing `browser` tool accepts the widget name
+The `browser.request` transport carries managed-profile dashboard requests.
+For isolated widgets, `browser.dashboard.request` binds the viewer and the agent
+to the same session and widget instance. The managed route rejects explicitly
+session-scoped widgets. Resetting the session closes its isolated context.
+The model-facing `browser` tool accepts the widget name
 as `dashboard`; `dashboard` remains the board authoring/layout tool. Stop and
 Resume update Browser's lifetime state without rewriting board props or
 overwriting a concurrent definition edit. UI unmount releases only the stream.
@@ -318,7 +322,7 @@ Browser publishes lifetime invalidations through its existing plugin event
 service, so agent Stop/Resume updates the visible dashboard. Board-change and
 session-deletion notifications request reconciliation; the existing cleanup
 cycle also reconciles removed/replaced definitions when ordinary idle cleanup
-is disabled. Conversation reset preserves the board and its valid tab association.
+is disabled. Conversation reset preserves the board and managed-profile tab associations.
 
 ### Native data reports
 
@@ -570,7 +574,12 @@ RPCs (core method table, typebox schemas in `gateway-protocol`):
 - `board.update { sessionKey, ops[] }` — tab CRUD/reorder, widget move/resize/
   remove/unpin, dock state, focus-tab — `operator.write`
 - `board.widget.put { sessionKey, name, content, declared?, placement? }` —
-  `operator.write` (agent tool path and pin path)
+  `operator.write` (agent tool path and pin path). For plugin widgets,
+  `placement.ensureTab: true` creates a dedicated tab and widget in one write.
+  Supply a name of up to 36 lowercase letters, digits or hyphens and omit
+  `tabId`, `after`, `declared` and `generatedIdentity`. Matching plugin kind and
+  props reuse the instance even after a move. A name collision adds a numeric
+  suffix. Read `resolvedWidgetName` from the result.
 - `board.widget.grant { sessionKey, name, decision }` — `operator.approvals`
 - `board.event { ticket, payload }` — ticket-bound tier-1 state event ingest.
   The legacy trusted-host `{ sessionKey, widget, payload }` shape remains —

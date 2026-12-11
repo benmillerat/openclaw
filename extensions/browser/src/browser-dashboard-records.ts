@@ -59,6 +59,7 @@ export function definitionOwnsTab(
 ): boolean {
   return Boolean(
     definition &&
+    !definition.sessionScoped &&
     definition.profile === tab.profile &&
     definition.url === tab.dashboard?.url &&
     definition.instanceId === tab.dashboard?.instanceId &&

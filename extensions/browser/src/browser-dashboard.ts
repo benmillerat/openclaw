@@ -112,6 +112,11 @@ async function requireDefinition(
   assertAuthority(authority);
   const definition = await readBrowserDashboardDefinition(request);
   assertAuthority(authority);
+  if (definition?.sessionScoped) {
+    throw new Error(
+      "This widget requires a session browser. Reload the Control UI or use browser.dashboard.request.",
+    );
+  }
   if (!definition) {
     throw new Error(
       `Browser dashboard ${request.name} is missing, invalid, or was replaced. Read the dashboard; repair it with widget_put using an HTTP(S) URL and a local managed profile, or remove the widget.`,

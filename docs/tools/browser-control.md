@@ -168,7 +168,10 @@ viewers receive no further frames or metadata. The loopback HTTP control API
 has no Gateway connection to bind, so its tickets remain TTL-only.
 
 The plugin shares one CDP screencast per profile and tab. Chrome sends JPEG
-frames on repaint. Each frame is acknowledged once the first viewer socket has
+frames on repaint. The active capture keeps its latest frame in memory so
+authorized viewers who join a static page can see it before the next repaint.
+Navigation or closing the capture discards that frame.
+Each frame is acknowledged once the first viewer socket has
 taken it, so the frame rate follows the fastest delivery; when every viewer is
 congested the next frame waits 50 ms. Slow viewers skip frames instead of
 building a queue. Navigation immediately retires the

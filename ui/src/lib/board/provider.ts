@@ -43,6 +43,7 @@ export function createNullBoardProvider(key: string): BoardProvider {
     async grant() {},
     pinWidget,
     pinMcpApp: pinWidget,
+    ensureSessionBrowser: pinWidget,
     widgetFrameUrl: () => "",
     async refreshWidgetFrame() {},
     widgetAppView,
@@ -190,6 +191,10 @@ export function acquireBoardProviderForSession(
       async pinMcpApp(input) {
         requireCapability(this.canMutate && this.canPinMcpApps, "MCP App pinning");
         await transport.pinMcpApp(input);
+      },
+      async ensureSessionBrowser(title) {
+        requireCapability(this.canMutate, "session browser");
+        return transport.ensureSessionBrowser(title);
       },
     },
     update: (nextClient, nextConnected, nextCapabilities) => {

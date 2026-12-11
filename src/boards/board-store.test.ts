@@ -98,6 +98,36 @@ function fixture() {
   };
 }
 
+it("opens a single plugin tab concurrently without replacing an unrelated widget", async () => {
+  const { store, sessionKey, current } = fixture();
+  const name = "session-browser";
+  const content = { kind: "plugin" as const, pluginKind: "browser:dashboard" };
+  const original = await store.putWidget({
+    sessionKey,
+    name,
+    content: { ...content, props: { url: "https://example.test/" } },
+  });
+  const open = () =>
+    store.putWidget({
+      sessionKey,
+      name,
+      title: "Browser",
+      content: { ...content, props: { url: "about:blank", sessionScoped: true } },
+      placement: { ensureTab: true, size: "full" },
+    });
+  const [first, second] = await Promise.all([open(), open()]);
+  expect(first.resolvedWidgetName).toBe("session-browser-2");
+  expect(second).toEqual(first);
+  expect(first.widgets[0]).toEqual(original.widgets[0]);
+  expect(first.widgets[1]).toMatchObject({
+    name: first.resolvedWidgetName,
+    tabId: "session-browser-2",
+    revision: 1,
+  });
+  expect(first.tabs).toHaveLength(2);
+  expect((await current()).widgets).toEqual(first.widgets);
+});
+
 it("releases SQLite before awaiting a widget consumer's external work", async () => {
   const { store, database, target, html } = fixture();
   await html("status", "original");

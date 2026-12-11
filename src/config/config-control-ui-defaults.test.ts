@@ -15,3 +15,15 @@ describe("gateway.controlUi.newSessionModelDefaults", () => {
     ).toBe(false);
   });
 });
+
+describe("gateway.controlUi.browserDefault", () => {
+  it.each([
+    ["panel", true],
+    ["session", true],
+    ["unknown", false],
+  ] as const)("validates %s", (browserDefault, accepted) => {
+    expect(OpenClawSchema.safeParse({ gateway: { controlUi: { browserDefault } } }).success).toBe(
+      accepted,
+    );
+  });
+});

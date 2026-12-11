@@ -397,6 +397,7 @@ export abstract class ChatPaneLayoutRender extends ChatPaneHeaderLayout {
       themeMode: this.context.theme.resolvedMode,
       agentId: currentAgentId,
       browserPresented: slotPresentation("browser", "active"),
+      sessionBrowser: this.sessionBrowserLauncher(board),
       browserTabsInHeader: sidebarMainPanel(sidebarLayout)?.slot !== "browser",
       linkReaders: availableLinkReaders(this.context.gateway.snapshot),
       linkReaderPresented: slotPresentation("link-reader"),

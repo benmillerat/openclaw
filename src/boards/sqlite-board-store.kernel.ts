@@ -400,6 +400,9 @@ export function putBoardWidgetInDatabase(
     grantedSha256: existing?.granted_sha ?? undefined,
     instanceId: viewGeneration,
   });
+  if (next === previous.snapshot) {
+    return createBoardWidgetPutResult(next, canonicalParams.name);
+  }
   const widget = next.widgets.find((candidate) => candidate.name === canonicalParams.name)!;
   const now = Date.now();
   upsertTabs(database, previous, next);

@@ -231,6 +231,7 @@ const GatewayConfigObjectSchema = z
         communityInvite: z.boolean().optional(),
         /** Seed fresh drafts from configured model/reasoning instead of remembered choices. */
         newSessionModelDefaults: z.enum(["last-used", "configured"]).optional(),
+        browserDefault: z.enum(["panel", "session"]).optional(),
         /** Optional service credential used only for Control UI GitHub previews and discovery. */
         github: z
           .strictObject({

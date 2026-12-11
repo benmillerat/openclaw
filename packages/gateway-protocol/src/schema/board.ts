@@ -290,6 +290,7 @@ export const BoardWidgetPutParamsSchema = closedObject({
   placement: Type.Optional(
     closedObject({
       tabId: Type.Optional(BoardTabIdSchema),
+      ensureTab: Type.Optional(Type.Boolean()),
       size: Type.Optional(BoardSizeSchema),
       after: Type.Optional(BoardWidgetNameSchema),
     }),

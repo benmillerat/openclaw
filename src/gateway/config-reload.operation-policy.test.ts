@@ -35,6 +35,7 @@ describe("Gateway operation policy reload", () => {
     "gateway.controlUi.environment.label",
     "gateway.controlUi.communityInvite",
     "gateway.controlUi.newSessionModelDefaults",
+    "gateway.controlUi.browserDefault",
     "gateway.controlUi.github.token",
     "gateway.controlUi.sessionObserver",
     "gateway.controlUi.embedSandbox",

@@ -191,6 +191,25 @@ supported by the terminal renderer, even with a ligature-capable font.
 
 ## Browser panel
 
+By default, **Quick access → Browser** and **Ctrl+Alt+Shift+U** (**Command+Option+Shift+U**
+on macOS) open the administrator panel. To let session writers open a shared
+page directly, set this option on the Gateway that serves the web app.
+
+```json5
+{
+  gateway: { controlUi: { browserDefault: "session" } },
+}
+```
+
+Reload the web app. The first click creates a [Browser dashboard](/web/dashboards#session-writer-access)
+in its own tab beside chat. Other writers in that session, including administrators,
+can open the same tab. Administrators can still choose **Explore panels → Admin browser**
+for their managed profile. If the shared browser is unavailable, check session write
+access, the Browser plugin and the session’s tool and sandbox policies.
+
+Set `browserDefault` to `"panel"` or remove the key and reload to restore
+the default shortcut. The session keeps its dashboard.
+
 Ask your agent to "open the browser sidebar" or "show the browser side panel"
 to reveal this panel. When the `screen` tool is available, the agent uses
 `browser_show` (`browser_hide` to hide it). `sidebar_show` and `sidebar_hide`

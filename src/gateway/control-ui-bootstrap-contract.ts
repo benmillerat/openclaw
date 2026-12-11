@@ -109,6 +109,8 @@ export type ControlUiBootstrapConfig = {
   communityInvite?: boolean;
   /** Fresh-draft model, runtime and reasoning preference policy; never a selection restriction. */
   newSessionModelDefaults?: "last-used" | "configured";
+  browserDefault?: "panel" | "session";
+  browserEnabled?: boolean;
   /**
    * Whether the operator terminal surface is enabled (`gateway.terminal.enabled`).
    * The Control UI hides the terminal entirely when false so a disabled kill

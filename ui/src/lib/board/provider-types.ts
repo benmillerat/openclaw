@@ -27,6 +27,7 @@ export type BoardProvider = {
   grant(name: string, decision: "granted" | "rejected"): Promise<void>;
   pinWidget(input: BoardPinWidgetInput): Promise<void>;
   pinMcpApp(input: BoardPinMcpAppInput): Promise<void>;
+  ensureSessionBrowser(title: string): Promise<string>;
   widgetFrameUrl(name: string, revision: number): string;
   refreshWidgetFrame(name: string): Promise<void>;
   widgetAppView(name: string, revision: number): Promise<BoardWidgetAppViewState>;

@@ -36,6 +36,8 @@ type ApplicationConfig = {
   composerPredictionsEnabled?: boolean;
   /** Null until the serving Gateway publishes its bootstrap policy. */
   newSessionModelDefaults?: "last-used" | "configured" | null;
+  browserDefault?: ControlUiBootstrapConfig["browserDefault"];
+  browserEnabled?: boolean;
   terminalEnabled: boolean;
   uploadsEnabled: boolean;
   cliAgentsEnabled?: boolean;
@@ -78,6 +80,7 @@ const DEFAULT_APPLICATION_CONFIG: ApplicationConfig = {
   openclawIdEnabled: false,
   composerPredictionsEnabled: false,
   newSessionModelDefaults: null,
+  browserDefault: "panel",
   terminalEnabled: readDocumentTerminalEnabled() ?? false,
   uploadsEnabled: true,
   cliAgentsEnabled: false,
@@ -134,6 +137,8 @@ function normalizeApplicationConfig(parsed: ControlUiBootstrapConfig): Applicati
     openclawIdEnabled: parsed.openclawIdEnabled === true,
     composerPredictionsEnabled: parsed.composerPredictionsEnabled === true,
     newSessionModelDefaults: parsed.newSessionModelDefaults ?? "last-used",
+    browserDefault: parsed.browserDefault ?? "panel",
+    browserEnabled: parsed.browserEnabled !== false,
     terminalEnabled: Boolean(parsed.terminalEnabled),
     uploadsEnabled: parsed.uploadsEnabled !== false,
     cliAgentsEnabled: Boolean(parsed.cliAgentsEnabled),

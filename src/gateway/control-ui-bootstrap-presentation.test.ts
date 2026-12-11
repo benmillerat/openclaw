@@ -61,3 +61,23 @@ it.each([undefined, false, true])(
     }
   },
 );
+
+it.each([undefined, "panel", "session"] as const)(
+  "publishes the Browser shortcut destination for %s",
+  (browserDefault) => {
+    const result = resolveControlUiBootstrapPresentation({
+      gateway: { controlUi: { browserDefault } },
+    });
+    expect(result.browserDefault).toBe(browserDefault ?? "panel");
+    expect(result.browserEnabled).toBe(true);
+  },
+);
+
+it("keeps the session destination when the browser is disabled", () => {
+  expect(
+    resolveControlUiBootstrapPresentation({
+      gateway: { controlUi: { browserDefault: "session" } },
+      browser: { enabled: false },
+    }),
+  ).toMatchObject({ browserDefault: "session", browserEnabled: false });
+});

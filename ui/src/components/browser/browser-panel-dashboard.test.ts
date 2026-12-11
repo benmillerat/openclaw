@@ -36,6 +36,22 @@ it("does not download a document through a session-scoped dashboard", async () =
   expect(request).not.toHaveBeenCalled();
 });
 
+it("does not probe managed profile control from a session browser", async () => {
+  const browser = createBrowserClient(handle, { sessionScoped: true });
+  host.client = browser.client;
+  host.dashboardTarget = { ...dashboardTarget, sessionScoped: true };
+  const url = "https://example.test/";
+  handle.mockImplementation(async ({ path }) => {
+    if (path === "/tabs") {
+      return { running: true, tabs: [{ tabId: "t1", targetId: id, title: "Page", url }] };
+    }
+    return metrics(url);
+  });
+  await panel.refreshAll();
+  expect(panel.activeTargetId).toBe(id);
+  expect(handle.mock.calls.map(([envelope]) => envelope.path)).not.toContain("/control");
+});
+
 it("clears a missing dashboard target without showing another tab", async () => {
   handle.mockResolvedValue({
     running: true,

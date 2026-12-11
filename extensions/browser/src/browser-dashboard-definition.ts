@@ -32,10 +32,16 @@ const dashboardUrl = z
     return url.href;
   });
 
-const browserDashboardPropsSchema = z.strictObject({
-  url: dashboardUrl,
-  profile: z.string().trim().min(1).max(128).optional(),
-});
+const browserDashboardPropsSchema = z.union([
+  z.strictObject({
+    url: dashboardUrl,
+    profile: z.string().trim().min(1).max(128).optional(),
+  }),
+  z.strictObject({
+    sessionScoped: z.literal(true),
+    url: z.union([z.literal("about:blank"), dashboardUrl]),
+  }),
+]);
 
 const boardSnapshotSchema = z.object({
   sessionKey: z.string().min(1),
@@ -55,21 +61,28 @@ const boardSnapshotSchema = z.object({
 /** Resolve the current board instance; a saved browser target is never authority. */
 export async function readBrowserDashboardDefinition(
   request: BrowserDashboardRequest,
-  defaultProfile = "openclaw",
+  defaultProfile?: string,
 ): Promise<BrowserDashboardDefinition | undefined> {
   const runtime = getBrowserStateRuntime();
   if (!runtime.gateway) {
     throw new Error("Browser dashboards require an active Gateway");
   }
-  const snapshot = boardSnapshotSchema.parse(
-    await runtime.gateway.request("board.get", {
-      sessionKey: request.sessionKey,
-      ...(request.agentId ? { agentId: request.agentId } : {}),
-    }),
-  );
+  const board = await runtime.gateway.request("board.get", {
+    sessionKey: request.sessionKey,
+    ...(request.agentId ? { agentId: request.agentId } : {}),
+  });
   if (getBrowserStateRuntime() !== runtime) {
     throw new Error("Browser dashboard runtime changed");
   }
+  return parseBrowserDashboardDefinition(board, request, defaultProfile);
+}
+
+export function parseBrowserDashboardDefinition(
+  board: unknown,
+  request: BrowserDashboardRequest,
+  defaultProfile = "openclaw",
+): BrowserDashboardDefinition | undefined {
+  const snapshot = boardSnapshotSchema.parse(board);
   const agentId = parseAgentSessionKey(snapshot.sessionKey)?.agentId;
   if (!agentId) {
     throw new Error("Board did not return a full agent-scoped session identity");
@@ -99,7 +112,9 @@ export async function readBrowserDashboardDefinition(
     revision: widget.revision,
     ...(widget.title ? { title: widget.title } : {}),
     url: props.url,
-    profile: props.profile ?? defaultProfile,
+    ...("sessionScoped" in props
+      ? { sessionScoped: props.sessionScoped, profile: defaultProfile }
+      : { profile: props.profile ?? defaultProfile }),
   };
 }
 
@@ -113,6 +128,7 @@ export function sameBrowserDashboardDefinition(
     left.agentId === right.agentId &&
     left.instanceId === right.instanceId &&
     left.name === right.name &&
+    left.sessionScoped === right.sessionScoped &&
     left.url === right.url &&
     left.profile === right.profile,
   );

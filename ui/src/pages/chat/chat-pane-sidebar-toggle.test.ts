@@ -1,6 +1,7 @@
 /* @vitest-environment jsdom */
 
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { createNullBoardProvider } from "../../lib/board/provider.ts";
 import { sidebarPanelFixtureParams } from "../../test-helpers/chat-pane-embedded-panels.ts";
 import { gatewayHelloForMethods } from "../../test-helpers/gateway-methods.ts";
 import { createGatewayBrowserClientFixture } from "./chat-application-context.test-support.ts";
@@ -77,6 +78,51 @@ function shortcutPane() {
 afterEach(() => document.body.replaceChildren());
 
 describe("chat pane sidebar toggles", () => {
+  it.each(["operator.sessions.write", "operator.admin"])(
+    "opens the session browser from the Browser shortcut with %s",
+    async (scope) => {
+      const { pane, state, dispatch, visible } = shortcutPane();
+      pane.context.config.current.browserDefault = "session";
+      state.browserPanelAvailable = scope === "operator.admin";
+      pane.context.gateway.snapshot.hello = gatewayHelloForMethods(
+        ["board.get", "board.widget.put", "browser.dashboard.request", "browser.request"],
+        [scope],
+      );
+      const ensureSessionBrowser = vi.fn(async () => "browser-tab");
+      pane.boardProvider = {
+        ...createNullBoardProvider(state.sessionKey),
+        canMutate: true,
+        ensureSessionBrowser,
+      };
+      expect(dispatch(panelCases[2])).toBe(true);
+      await vi.waitFor(() => expect(visible("dashboard")).toBe(true));
+      expect(ensureSessionBrowser).toHaveBeenCalledOnce();
+      expect(visible("browser")).toBe(false);
+    },
+  );
+
+  it("never redirects the shortcut to the admin panel when session browsing is disabled", () => {
+    const { pane, state, dispatch, visible } = shortcutPane();
+    pane.context.config.current.browserDefault = "session";
+    pane.context.config.current.browserEnabled = false;
+    pane.context.gateway.snapshot.hello = gatewayHelloForMethods([
+      "browser.request",
+      "browser.dashboard.request",
+      "board.get",
+      "board.widget.put",
+    ]);
+    const ensureSessionBrowser = vi.fn(async () => "browser-tab");
+    pane.boardProvider = {
+      ...createNullBoardProvider(state.sessionKey),
+      canMutate: true,
+      ensureSessionBrowser,
+    };
+    expect(dispatch(panelCases[2])).toBe(true);
+    expect(ensureSessionBrowser).not.toHaveBeenCalled();
+    expect(visible("browser")).toBe(false);
+    expect(visible("dashboard")).toBe(false);
+  });
+
   it("keeps native mobile restoration chat-first without changing saved layouts or explicit dashboard routes", () => {
     Object.assign(window, { __OPENCLAW_NATIVE_EMBED__: { platform: "ios", formFactor: "pad" } });
     onTestFinished(() => {

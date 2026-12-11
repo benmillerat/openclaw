@@ -19,7 +19,11 @@ import {
   readStringValue,
 } from "openclaw/plugin-sdk/string-coerce-runtime";
 import { truncateUtf16Safe } from "openclaw/plugin-sdk/text-utility-runtime";
-import type { BrowserDashboardResponse } from "./browser-dashboard.types.js";
+import { parseBrowserDashboardDefinition } from "./browser-dashboard-definition.js";
+import type {
+  BrowserDashboardRequest,
+  BrowserDashboardResponse,
+} from "./browser-dashboard.types.js";
 import {
   createBrowserNodeProxyRequest,
   createBrowserNodeSessionTabRoute,
@@ -251,14 +255,6 @@ export function createBrowserTool(
       const dashboardName = readStringParam(params, "dashboard");
       let browserDashboard: BrowserDashboardResponse | undefined;
       if (dashboardName) {
-        const operatorScopes = readGatewayToolOperatorScopes();
-        const sessionScoped =
-          operatorScopes !== undefined && !operatorScopes.includes("operator.admin");
-        const dashboardScopes = sessionScoped
-          ? operatorScopes.includes("operator.write")
-            ? ["operator.write" as const]
-            : ["operator.sessions.write" as const]
-          : ["operator.admin" as const];
         if (
           binding ||
           !opts?.agentSessionKey ||
@@ -270,7 +266,7 @@ export function createBrowserTool(
             "Browser dashboard requires this session's unbound host-browser capability",
           );
         }
-        const request = {
+        const request: BrowserDashboardRequest = {
           sessionKey: opts.agentSessionKey,
           agentId: opts.agentId,
           name: dashboardName,
@@ -280,6 +276,29 @@ export function createBrowserTool(
             "A dashboard selector owns its browser profile and tab. Omit profile and targetId.",
           );
         }
+        const operatorScopes = readGatewayToolOperatorScopes();
+        const scopedOperator =
+          operatorScopes !== undefined && !operatorScopes.includes("operator.admin");
+        let sessionScoped = scopedOperator;
+        if (!scopedOperator) {
+          const board = await callGatewayTool(
+            "board.get",
+            { timeoutMs: readToolTimeoutMs(params) },
+            { sessionKey: request.sessionKey, agentId: request.agentId },
+            { signal },
+          );
+          const definition = parseBrowserDashboardDefinition(board, request);
+          if (!definition) {
+            throw new Error("Read the dashboard and select an existing Browser widget by name.");
+          }
+          request.instanceId = definition.instanceId;
+          sessionScoped = definition.sessionScoped === true;
+        }
+        const dashboardScopes = sessionScoped
+          ? scopedOperator && !operatorScopes.includes("operator.write")
+            ? ["operator.sessions.write" as const]
+            : ["operator.write" as const]
+          : ["operator.admin" as const];
         const callDashboard = async (method: "POST" | "DELETE", resume = false) => {
           signal?.throwIfAborted();
           // UI and model tools must enter the same Gateway-owned materialization lifetime.

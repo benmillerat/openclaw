@@ -13,6 +13,7 @@ export type BrowserDashboardIdentity = {
   agentId: string;
   name: string;
   instanceId: string;
+  sessionScoped?: true;
   url: string;
   profile: string;
 };

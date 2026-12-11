@@ -291,7 +291,7 @@ The Browser plugin's `browser:dashboard` widget presents a tab in a local
 OpenClaw-managed browser. The Control UI streams that tab, so HTTP apps also
 work when the Control UI itself uses HTTPS. The browser's existing navigation
 policy still applies. It does not inherit the browser cookies on your phone or
-laptop. Administrators use the managed profile's login session. Other session
+laptop. By default, administrators use the managed profile's login session. Other session
 writers use an isolated context with its own cookies and storage.
 
 The agent creates the widget through `dashboard`:
@@ -319,7 +319,7 @@ ID. Use `dashboard` to arrange the board, expand it with `set_presentation`, and
 remove widgets; session naming and pinning use `sessions`. No separate
 site-specific tool is needed.
 
-For administrators, hiding the dashboard or resetting its conversation keeps its browser tab.
+For managed-profile dashboards, hiding the dashboard or resetting its conversation keeps its browser tab.
 Ordinary tab closing and idle cleanup do not close a tab owned by a dashboard.
 Use **Stop browser** to release a running tab and **Resume browser** to open it
 again. Agent equivalents are `browser` with `action: "close"` or `"open"` and
@@ -350,9 +350,20 @@ The **Session browser** mode uses the configured default local managed profile
 to launch an empty, isolated browser context for that session and widget.
 Custom, attached, personal, extension, node and remote profiles are unsupported.
 Cookies and storage are separate from administrator browsers and other sessions.
-The agent's `dashboard` selector uses this same context when acting for a
-non-admin operator. Administrator views and selectors continue to use their
-separate managed-profile tab; their page state is not shared with Session browser.
+
+With [the session shortcut](/web/control-ui/panels#browser-panel), **Browser**
+opens a blank page on first use. Navigate to a page, then ask the agent to read
+or click something in the `session-browser` widget. If that name or tab ID was
+taken, use the saved widget name, such as `session-browser-2`. Reopening it
+keeps the current page. Everyone with access to the shared browser can see
+and interact with that page, including any accounts you sign into there.
+
+The shortcut saves `props.sessionScoped: true`. Administrators and agents using
+the widget name share the isolated context with other session writers. Older
+clients that try to open it in a managed profile must reload the web app.
+Widgets without that flag retain their original behavior. Administrators use
+their separate managed-profile tab and other writers use the session context.
+The agent’s `dashboard` selector follows the same rule.
 
 Session browser supports page navigation, inspection, screenshots and interaction.
 It does not expose profile management, arbitrary tab selection, file transfers,

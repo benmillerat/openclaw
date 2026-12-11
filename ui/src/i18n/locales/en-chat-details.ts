@@ -6,7 +6,11 @@ const enChatDetails = {
     sidePanel: {
       conversationEmpty: "The conversation for this task.",
       reviewEmpty: "Open a change, file, image, or tool result to review it here.",
+      adminBrowser: "Admin browser",
       browserUnavailableReason: {
+        sessionPermission: "Ask for write access to this session to use Browser.",
+        sessionUnavailable: "Ask an administrator to enable Browser and session dashboards.",
+        sessionRequired: "Open a full chat session to use Browser.",
         permission: "You need admin access to use Browser.",
         disconnected: "This Browser panel needs a Gateway connection to open.",
         unavailable: "Browser isn’t available on this Gateway.",

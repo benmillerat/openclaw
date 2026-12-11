@@ -21,6 +21,7 @@ import {
 } from "../../lib/board/provider.ts";
 import { updateBoardSessionView } from "../../lib/board/settings.ts";
 import { currentDisplayConfig } from "../../lib/config/config-state-model.ts";
+import { formatUiError } from "../../lib/format-error.ts";
 import {
   isGatewayCapabilityAdvertised,
   isGatewayMethodAdvertised,
@@ -52,6 +53,7 @@ import {
   initializeBrowserSidebarWidth,
   isSidebarSlotVisible,
   openDashboardPresentation,
+  replaceSidebarNewTab,
   resizeSidebarPanel,
   sidebarDock,
   sidebarDashboardPresentation,
@@ -680,7 +682,34 @@ export abstract class ChatPaneBoard extends ChatPaneHistory {
     };
   }
 
-  protected showDashboard(expanded: boolean): void {
+  protected async openSessionBrowser(): Promise<void> {
+    const state = this.state;
+    if (!state) {
+      return;
+    }
+    const provider = this.resolveBoardProvider();
+    const client = this.context.gateway.snapshot.client;
+    const current = () =>
+      this.presented &&
+      this.state === state &&
+      client === this.context.gateway.snapshot.client &&
+      provider === this.resolveBoardProvider();
+    try {
+      const tabId = await provider.ensureSessionBrowser(t("chat.sidePanel.browser"));
+      if (!current()) {
+        return;
+      }
+      this.selectBoardTab(tabId);
+      this.navigateMobileHost({ area: "panels", slot: "dashboard" });
+      this.showDashboard(false, true);
+    } catch (error) {
+      if (current()) {
+        showToast({ severity: "error", message: formatUiError(error), anchor: this.element });
+      }
+    }
+  }
+
+  protected showDashboard(expanded: boolean, replaceLauncher = false): void {
     const state = this.state;
     if (!state) {
       return;
@@ -688,7 +717,10 @@ export abstract class ChatPaneBoard extends ChatPaneHistory {
     const layout = openDashboardPresentation(state.sidebarLayout, expanded ? "expanded" : "split");
     // Retain the transient layout until the parent acknowledges its route.
     this.retainDashboardPresentation(this.routeFace !== "dashboard" && !this.dashboardExpanded);
-    this.commitSidebarLayout(layout, { persist: false });
+    this.commitSidebarLayout(
+      replaceLauncher ? replaceSidebarNewTab(state.sidebarLayout, layout, "dashboard") : layout,
+      { persist: false },
+    );
     this.onFaceChange?.(this.paneId, this.sessionKey, "dashboard");
   }
 

@@ -23,7 +23,7 @@ type DashboardWidgetFixture = {
   revision: number;
   contentKind: string;
   pluginKind: string;
-  props: { url: string; profile?: string };
+  props: { url: string; profile?: string; sessionScoped?: true };
 };
 
 export function useBrowserDashboardTestHarness(

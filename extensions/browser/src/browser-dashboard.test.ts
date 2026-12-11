@@ -83,6 +83,18 @@ describe("Browser dashboard lifetime", () => {
     browser.closeOwned.mockResolvedValueOnce({ status: "unavailable", reason });
   }
 
+  it("retires the managed tab and rejects older clients when a widget becomes session scoped", async () => {
+    const managed = await requestBrowserDashboard(request);
+    fixture.widgets[0]!.props.sessionScoped = true;
+    await expect(requestBrowserDashboard(request)).rejects.toThrow("browser.dashboard.request");
+    await expect(assertBrowserDashboardTargetCurrent(managed, "main")).rejects.toThrow(
+      "browser.dashboard.request",
+    );
+    await reconcileBrowserDashboards();
+    expect(browser.open).toHaveBeenCalledOnce();
+    expect(fixture.tabs).toEqual([]);
+  });
+
   it("retains cold activity through dashboard Stop and retires it after final deletion", async () => {
     await requestBrowserDashboard(request);
     const siblingOwnership = durableOwnership("target-1", "profile-one", "browser-older");

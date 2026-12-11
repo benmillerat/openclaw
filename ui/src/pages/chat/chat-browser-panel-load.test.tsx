@@ -9,9 +9,32 @@ import { preserveDocumentStyle } from "../../test-helpers/preserve-document-styl
 import { createGatewayBrowserClientFixture } from "./chat-application-context.test-support.ts";
 import { sidebarPanelDefinitions } from "./chat-pane-embedded-panels.ts";
 import { createTestChatPane } from "./chat-pane.test-support.ts";
+import { MobilePanelLauncher } from "./components/chat-panel-launcher-mobile.tsx";
 import { SidebarPanelLauncher } from "./components/chat-sidebar-region-header.tsx";
 
 afterEach(cleanupSolid);
+
+it.each([
+  ["desktop", SidebarPanelLauncher],
+  ["mobile", MobilePanelLauncher],
+] as const)(
+  "opens the session browser from Quick access and keeps the admin panel separate in %s",
+  (_presentation, Launcher) => {
+    const { state } = createTestChatPane();
+    state.browserPanelAvailable = true;
+    const open = vi.fn();
+    const openPanel = vi.fn();
+    const definitions = sidebarPanelDefinitions(
+      sidebarPanelFixtureParams(state, { sessionBrowser: { open } }),
+    );
+    const view = mountSolid(() => <Launcher definitions={definitions} onOpen={openPanel} />);
+    view.getByRole("button", { name: /^Browser/ }).click();
+    expect(open).toHaveBeenCalledOnce();
+    expect(openPanel).not.toHaveBeenCalled();
+    view.getByRole("button", { name: "Admin browser" }).click();
+    expect(openPanel).toHaveBeenCalledExactlyOnceWith("browser");
+  },
+);
 
 it.each(["pointerenter", "focus"])(
   "keeps the Browser panel cold on %s before open",

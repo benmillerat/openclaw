@@ -129,6 +129,9 @@ export function executeSessionActorBoardCommand(
         grantedSha256: prior?.sha256,
         instanceId: command.input.viewGeneration,
       });
+      if (next === snapshot) {
+        return createBoardWidgetPutResult(next, params.name);
+      }
       const content = new Map(previous?.content);
       const body = params.content.kind === "html" ? params.content.html : undefined;
       content.set(params.name, {

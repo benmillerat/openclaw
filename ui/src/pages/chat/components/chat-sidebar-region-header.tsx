@@ -22,6 +22,7 @@ import { elementRef } from "../../../lib/reactive/element-ref.ts";
 import { t } from "../../../lib/reactive/i18n.ts";
 import type { TabFocus } from "../../../lib/tabs.ts";
 import { showToast } from "../../../lib/toast.ts";
+import { panelLauncherSections, type PanelLauncherOption } from "../chat-pane-embedded-panels.ts";
 import {
   sidebarActivePanel,
   sidebarSidePanels,
@@ -87,7 +88,9 @@ export function sidebarPanelType(definitions: SidebarPanelDefinition[], slot: Si
   return definition;
 }
 
-export function PanelTypeOption(props: { type: SidebarPanelDefinition }) {
+export function PanelTypeOption(props: {
+  type: Pick<PanelLauncherOption, "icon" | "iconSvg" | "label" | "shortcut">;
+}) {
   return (
     <>
       <span class="side-panel-type-option__icon" aria-hidden="true">
@@ -114,39 +117,16 @@ export function SidebarPanelLauncher(props: {
   definitions: SidebarPanelDefinition[];
   onOpen: (slot: SidebarSlotId) => void;
 }) {
-  const quickSlots: SidebarSlotId[] = ["companion", "workspace", "browser"];
-  const exploreSlots: SidebarSlotId[] = [
-    "detail",
-    "context",
-    "link-reader",
-    "dashboard",
-    "subagents",
-    "processes",
-    "terminal",
-    "desktop",
-    "portal",
-  ];
-  const available = () =>
-    props.definitions.filter((type) => type.available && type.slot !== "conversation");
-  const quick = () =>
-    quickSlots.flatMap((slot) =>
-      props.definitions.filter(
-        (type) => type.slot === slot && (type.available || slot === "browser"),
-      ),
-    );
-  const explore = () => [
-    ...exploreSlots.flatMap((slot) => available().filter((type) => type.slot === slot)),
-    ...available().filter(
-      (type) => !quickSlots.includes(type.slot) && !exploreSlots.includes(type.slot),
-    ),
-  ];
+  const sections = createMemo(() =>
+    panelLauncherSections(props.definitions, "desktop", props.onOpen),
+  );
   return (
     <div class="side-panel-launcher">
       <div class="side-panel-launcher__content">
-        <Show when={quick().length > 0}>
+        <Show when={sections().quick.length > 0}>
           <div class="side-panel-launcher__heading">{t("chat.sidePanel.quickAccess")}</div>
           <div class="side-panel-launcher__quick">
-            <For each={quick()} keyed={(type) => type.slot}>
+            <For each={sections().quick} keyed={(type) => type.slot}>
               {(type) => (
                 <openclaw-tooltip prop:content={type().unavailableReason}>
                   <button
@@ -155,8 +135,7 @@ export function SidebarPanelLauncher(props: {
                     aria-disabled={!type().available ? "true" : undefined}
                     onClick={() => {
                       if (type().available) {
-                        type().prepare?.();
-                        props.onOpen(type().slot);
+                        type().open();
                       }
                     }}
                   >
@@ -167,15 +146,15 @@ export function SidebarPanelLauncher(props: {
             </For>
           </div>
         </Show>
-        <Show when={explore().length > 0}>
+        <Show when={sections().explore.length > 0}>
           <div class="side-panel-launcher__heading">{t("chat.sidePanel.explorePanels")}</div>
           <div class="side-panel-launcher__explore">
-            <For each={explore()} keyed={(type) => type.slot}>
+            <For each={sections().explore} keyed={(type) => type.slot}>
               {(type) => (
                 <button
                   type="button"
                   class="side-panel-launcher__item"
-                  onClick={() => props.onOpen(type().slot)}
+                  onClick={() => type().open()}
                 >
                   <PanelTypeOption type={type()} />
                 </button>

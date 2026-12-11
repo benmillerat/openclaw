@@ -6,6 +6,7 @@ import type {
   BoardOp,
   BoardSnapshot,
   BoardWidgetAppViewResult,
+  BoardWidgetPutResult,
 } from "@openclaw/gateway-protocol";
 import { truncateCodePoints } from "@openclaw/normalization-core/code-points";
 import { sleepWithAbort } from "@openclaw/retry";
@@ -234,6 +235,25 @@ export class GatewayBoardProvider implements BoardProvider {
       kind: "mcp-app",
       viewId: input.viewId,
     });
+  }
+
+  async ensureSessionBrowser(title: string): Promise<string> {
+    const snapshot = await this.mutate<BoardWidgetPutResult>("board.widget.put", {
+      ...this.session,
+      name: "session-browser",
+      title,
+      content: {
+        kind: "plugin",
+        pluginKind: "browser:dashboard",
+        props: { sessionScoped: true, url: "about:blank" },
+      },
+      placement: { ensureTab: true, size: "full" },
+    });
+    const widget = snapshot.widgets.find((entry) => entry.name === snapshot.resolvedWidgetName);
+    if (!widget) {
+      throw new Error("Session browser widget unavailable");
+    }
+    return widget.tabId;
   }
 
   private async pinBoardWidget(
@@ -507,11 +527,11 @@ export class GatewayBoardProvider implements BoardProvider {
     }
   }
 
-  private async mutate(
+  private async mutate<T extends BoardSnapshot = BoardSnapshot>(
     method: "board.update" | "board.widget.grant" | "board.widget.put",
     params: Record<string, unknown>,
     changedWidget?: string,
-  ): Promise<void> {
+  ): Promise<T> {
     if (this.disposed) {
       throw new Error("Session dashboard provider is no longer active");
     }
@@ -524,11 +544,12 @@ export class GatewayBoardProvider implements BoardProvider {
       clientGeneration === this.clientGeneration &&
       stateGeneration === this.stateGeneration;
     try {
-      const snapshot = await client.request<BoardSnapshot>(method, params);
+      const snapshot = await client.request<T>(method, params);
       if (isCurrent()) {
         this.stateGeneration += 1;
         this.setSnapshot(snapshot, changedWidget ? new Set([changedWidget]) : new Set(), true);
       }
+      return snapshot;
     } catch (error) {
       if (isCurrent()) {
         void this.requestRefresh();

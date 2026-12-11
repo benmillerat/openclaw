@@ -35,10 +35,11 @@ function mount(
   active = true,
   scopes: readonly string[] = ["operator.admin"],
   advertised: readonly string[] = browserMethods,
+  sessionScoped = false,
 ) {
   const handler = vi.fn(handle);
   const { client, request } = createBrowserClient(handler, {
-    sessionScoped: !scopes.includes("operator.admin"),
+    sessionScoped: sessionScoped || !scopes.includes("operator.admin"),
   });
   const { gateway, publish, publishEvent } = createApplicationGateway(
     createApplicationGatewaySnapshot({
@@ -55,7 +56,14 @@ function mount(
   } as unknown as ApplicationContext);
   const element = document.createElement("openclaw-browser-dashboard-widget");
   element.session = { sessionKey };
-  element.widget = widget("first");
+  element.widget = sessionScoped
+    ? {
+        ...widget("first"),
+        contentKind: "plugin",
+        pluginKind: "browser:dashboard",
+        props: { sessionScoped: true, url: "about:blank" },
+      }
+    : widget("first");
   element.active = active;
   provider.append(element);
   document.body.append(provider);
@@ -98,6 +106,31 @@ const mountDashboard = (
 afterEach(() => document.body.replaceChildren());
 
 describe("Browser dashboard presentation", () => {
+  it("keeps administrators on the shared session tab for all widget requests", async () => {
+    const h = mount(
+      dashboard(async () => response()),
+      true,
+      ["operator.admin"],
+      browserMethods,
+      true,
+    );
+    await h.element.updateComplete;
+    expect(h.request.mock.calls[0]?.[0]).toBe("browser.dashboard.request");
+    await h.waitForPanel();
+    expect(h.panel()?.dashboardTarget?.sessionScoped).toBe(true);
+    expect(h.element.textContent).toContain("isolated session browser");
+    expect(h.request.mock.calls.every(([method]) => method === "browser.dashboard.request")).toBe(
+      true,
+    );
+  });
+
+  it("does not substitute an admin browser when session access is unavailable", async () => {
+    const h = mount(async () => response(), true, ["operator.admin"], ["browser.request"], true);
+    await h.element.updateComplete;
+    expect(h.request).not.toHaveBeenCalled();
+    expect(h.element.textContent).toContain("Connect to a Gateway with browser access");
+  });
+
   it.each([false, true])("routes dashboard access and transfers for admin=%s", async (admin) => {
     const h = mountDashboard(async () => response(), true, [
       admin ? "operator.admin" : "operator.sessions.write",

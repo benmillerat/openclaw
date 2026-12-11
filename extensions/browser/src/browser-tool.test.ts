@@ -107,6 +107,40 @@ function setResolvedBrowserProfiles(
   });
 }
 
+function dashboardBoard(sessionScoped = false) {
+  return {
+    sessionKey: "agent:main:dashboard-test",
+    widgets: [
+      {
+        name: "service",
+        instanceId: "widget-one",
+        revision: 1,
+        contentKind: "plugin",
+        pluginKind: "browser:dashboard",
+        props: sessionScoped
+          ? { url: "about:blank", sessionScoped: true }
+          : { url: "http://service.example/" },
+      },
+    ],
+  };
+}
+
+it("never opens a privileged tab when a shared dashboard denies an administrator", async () => {
+  const board = dashboardBoard(true);
+  gateway.readGatewayToolOperatorScopes.mockReturnValue(["operator.admin"]);
+  gateway.callGatewayTool
+    .mockResolvedValueOnce(board)
+    .mockRejectedValueOnce(new Error("Sandbox required"));
+  await expect(
+    execute({ action: "open", dashboard: "service" }, { agentSessionKey: board.sessionKey }),
+  ).rejects.toThrow("Sandbox required");
+  expect(gateway.callGatewayTool.mock.calls.map((call) => call.at(0))).toEqual([
+    "board.get",
+    "browser.dashboard.request",
+  ]);
+  expect(client.browserOpenTab).not.toHaveBeenCalled();
+});
+
 it.each(["open", "close", "snapshot"] as const)(
   "routes %s through the Gateway owner with the caller's cancellation",
   async (action) => {
@@ -123,7 +157,9 @@ it.each(["open", "close", "snapshot"] as const)(
         ? { browserTab: { target: "host", profile: "openclaw", targetId: "GATEWAY-TAB" } }
         : {}),
     };
-    gateway.callGatewayTool.mockResolvedValueOnce(dashboard);
+    gateway.callGatewayTool
+      .mockResolvedValueOnce(dashboardBoard())
+      .mockResolvedValueOnce(dashboard);
 
     const result = execute(
       { action, dashboard: "service", timeoutMs: 45_000 },
@@ -146,6 +182,7 @@ it.each(["open", "close", "snapshot"] as const)(
           sessionKey: dashboard.sessionKey,
           agentId: "main",
           name: "service",
+          instanceId: "widget-one",
           ...(action === "open" ? { resume: true } : {}),
         },
       },
@@ -2119,52 +2156,57 @@ describe("browser observation actions and tab previews", () => {
   );
 });
 
-it.each([{ scopes: ["operator.write"] }, { scopes: ["operator.sessions.write"] }])(
-  "uses isolated admission for a scoped operator $scopes",
-  async ({ scopes }) => {
-    gateway.readGatewayToolOperatorScopes.mockReturnValue(scopes);
-    const dashboard = {
-      sessionKey: "agent:main:dashboard-test",
-      name: "service",
-      instanceId: "widget-one",
-      revision: 1,
-      paused: false,
-      stopping: false,
-      url: "https://example.test/",
-      browserTab: { target: "host", profile: "openclaw", targetId: "ISOLATED" },
-    };
-    gateway.callGatewayTool.mockResolvedValueOnce(dashboard).mockResolvedValueOnce({
-      running: true,
-      tabs: [{ targetId: "ISOLATED", title: "Review", url: "https://example.test/" }],
-    });
-    const tool = createBrowserTool({ agentSessionKey: dashboard.sessionKey, agentId: "main" });
-    await tool.execute("scoped-dashboard", { action: "tabs", dashboard: "service" });
-    expect(gateway.callGatewayTool).toHaveBeenNthCalledWith(
-      1,
-      "browser.dashboard.request",
-      expect.anything(),
-      expect.objectContaining({
-        sessionKey: dashboard.sessionKey,
-        agentId: "main",
-        path: "/dashboard",
-      }),
-      expect.objectContaining({ scopes }),
-    );
-    expect(gateway.callGatewayTool).toHaveBeenNthCalledWith(
-      2,
-      "browser.dashboard.request",
-      expect.anything(),
-      expect.objectContaining({
-        sessionKey: dashboard.sessionKey,
-        path: "/tabs",
-        dashboard: { name: "service", instanceId: "widget-one" },
-        query: undefined,
-      }),
-      expect.objectContaining({ scopes }),
-    );
-    expect(client.browserTabs).not.toHaveBeenCalled();
-  },
-);
+it.each([
+  { scopes: ["operator.write"] },
+  { scopes: ["operator.sessions.write"] },
+  { scopes: ["operator.admin"], shared: true },
+])("uses isolated admission for $scopes on a session dashboard", async ({ scopes, shared }) => {
+  gateway.readGatewayToolOperatorScopes.mockReturnValue(scopes);
+  if (shared) {
+    gateway.callGatewayTool.mockResolvedValueOnce(dashboardBoard(true));
+  }
+  const requestScopes = shared ? ["operator.write"] : scopes;
+  const dashboard = {
+    sessionKey: "agent:main:dashboard-test",
+    name: "service",
+    instanceId: "widget-one",
+    revision: 1,
+    paused: false,
+    stopping: false,
+    url: "https://example.test/",
+    browserTab: { target: "host", profile: "openclaw", targetId: "ISOLATED" },
+  };
+  gateway.callGatewayTool.mockResolvedValueOnce(dashboard).mockResolvedValueOnce({
+    running: true,
+    tabs: [{ targetId: "ISOLATED", title: "Review", url: "https://example.test/" }],
+  });
+  const tool = createBrowserTool({ agentSessionKey: dashboard.sessionKey, agentId: "main" });
+  await tool.execute("scoped-dashboard", { action: "tabs", dashboard: "service" });
+  expect(gateway.callGatewayTool).toHaveBeenNthCalledWith(
+    shared ? 2 : 1,
+    "browser.dashboard.request",
+    expect.anything(),
+    expect.objectContaining({
+      sessionKey: dashboard.sessionKey,
+      agentId: "main",
+      path: "/dashboard",
+    }),
+    expect.objectContaining({ scopes: requestScopes }),
+  );
+  expect(gateway.callGatewayTool).toHaveBeenNthCalledWith(
+    shared ? 3 : 2,
+    "browser.dashboard.request",
+    expect.anything(),
+    expect.objectContaining({
+      sessionKey: dashboard.sessionKey,
+      path: "/tabs",
+      dashboard: { name: "service", instanceId: "widget-one" },
+      query: undefined,
+    }),
+    expect.objectContaining({ scopes: requestScopes }),
+  );
+  expect(client.browserTabs).not.toHaveBeenCalled();
+});
 
 function registeredTool(context: OpenClawPluginToolContext) {
   const registerTool = vi.fn<OpenClawPluginApi["registerTool"]>();
@@ -2274,7 +2316,7 @@ it.each<{
       "Only create a Browser dashboard when the user asks for a dashboard",
     );
     expect(tool.description).toContain(
-      "Opening the browser sidebar or side panel does not require a widget",
+      "Use dashboard=<widget name> to control an existing session browser",
     );
     expect(tool.description).toContain("trigger ref with paths in the same upload call");
     expect(tool.description).toContain("paths-only arming");

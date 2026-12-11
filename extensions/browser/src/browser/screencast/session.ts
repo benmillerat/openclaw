@@ -36,7 +36,11 @@ class BrowserScreencastSession {
   // Acknowledges the frame still waiting on a viewer's write, if any.
   private pendingAck: (() => void) | undefined;
   private page?: Page;
-  private capture?: { cdp: CDPSession; onFrame: (frame: ScreencastFrame) => void };
+  private capture?: {
+    cdp: CDPSession;
+    onFrame: (frame: ScreencastFrame) => void;
+    latestFrame?: Buffer;
+  };
   private captureDrain: Promise<void> = Promise.resolve();
   closed = false;
   private navigationEpoch = 0;
@@ -302,6 +306,9 @@ class BrowserScreencastSession {
         )
       ) {
         this.readyViewers.add(ws);
+        if (this.capture?.latestFrame) {
+          this.send(ws, this.capture.latestFrame);
+        }
         joined = true;
       }
     }
@@ -363,6 +370,7 @@ class BrowserScreencastSession {
     wire.writeUInt32BE(header.length, 0);
     header.copy(wire, 4);
     jpeg.copy(wire, 4 + header.length);
+    this.capture.latestFrame = wire;
     // Chrome retains one unacked frame. Acking once the first viewer has taken this
     // frame paces capture to the fastest delivery without a frame queue; slower
     // viewers fall behind to MAX_BUFFERED_BYTES and then skip frames.

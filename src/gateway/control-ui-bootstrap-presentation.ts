@@ -22,6 +22,9 @@ export function resolveControlUiBootstrapPresentation(config: OpenClawConfig | u
       config?.gateway?.controlUi?.experimental?.composerPredictions?.enabled === true,
     communityInvite: config?.gateway?.controlUi?.communityInvite !== false,
     newSessionModelDefaults: config?.gateway?.controlUi?.newSessionModelDefaults ?? "last-used",
+    browserDefault: config?.gateway?.controlUi?.browserDefault ?? "panel",
+    browserEnabled:
+      config?.browser?.enabled !== false && config?.plugins?.entries?.browser?.enabled !== false,
     uploadsEnabled: config?.gateway?.uploads?.enabled !== false,
   } satisfies Partial<ControlUiBootstrapConfig>;
 }

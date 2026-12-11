@@ -242,6 +242,38 @@ describe("board leases", () => {
     stale.release();
     expect(last.listeners.size).toBe(0);
   });
+  it("opens the resolved browser tab and respects the session write lease", async () => {
+    const name = "session-browser-2";
+    const content = {
+      pluginKind: "browser:dashboard",
+      props: { sessionScoped: true, url: "about:blank" },
+    };
+    const c = boardClient(async (method) =>
+      method === "board.get"
+        ? snapshot()
+        : {
+            ...snapshot(2, {
+              tabs: [mainTab, { ...mainTab, tabId: name, position: 1 }],
+              widgets: [widget({ name, tabId: name, contentKind: "plugin", ...content })],
+            }),
+            resolvedWidgetName: name,
+          },
+    );
+    const reader = acquire(c, noCapabilities);
+    const writer = acquire(c);
+    await loaded(reader.provider, snapshot());
+    await expect(reader.provider.ensureSessionBrowser("Browser")).rejects.toThrow();
+    expect(c.requests).toHaveBeenCalledOnce();
+    expect(await writer.provider.ensureSessionBrowser("Browser")).toBe(name);
+    expect(c.requests).toHaveBeenLastCalledWith("board.widget.put", {
+      sessionKey: KEY,
+      name: "session-browser",
+      title: "Browser",
+      content: { kind: "plugin", ...content },
+      placement: { ensureTab: true, size: "full" },
+    });
+    expect(reader.provider.snapshot$.value.widgets[0]?.tabId).toBe(name);
+  });
   it("isolates lease capabilities through upgrades and release", async () => {
     const initial = snapshot(1, { widgets: [widget({ grantState: "pending" })] });
     const c = boardClient(async () => initial);

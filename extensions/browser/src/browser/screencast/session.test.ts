@@ -198,6 +198,23 @@ describe("browser screencast sessions", () => {
     );
   });
 
+  it("shows a late viewer the latest static frame only for the current capture", async () => {
+    const first = await attach();
+    page.paint(1);
+    page.cdp.paint(2, Buffer.from([0xff, 0xd8, 0x42, 0xff, 0xd9]));
+    const joined = await attach();
+    expect(joined.frames()).toEqual([first.frames()[1]]);
+    expect(first.frames()).toHaveLength(2);
+    expect(page.cdp.acks()).toHaveLength(2);
+
+    page.navigate(nextUrl);
+    await flush();
+    const next = await attach();
+    expect(next.frames()).toEqual([]);
+    page.paint(3);
+    expect(next.frames().map(parseScreencastFrame)).toEqual([expectedFrame(nextUrl)]);
+  });
+
   it("releases a frame stalled on the only viewer when another viewer joins", async () => {
     const stalled = await attach();
     // The only viewer accepts the frame but its write never completes.
@@ -207,8 +224,9 @@ describe("browser screencast sessions", () => {
     expect(page.cdp.acks()).toHaveLength(0);
     const joined = await attach();
     expect(page.cdp.acks()).toEqual([["Page.screencastFrameAck", { sessionId: 1 }]]);
+    expect(joined.frames().map(parseScreencastFrame)).toEqual([expectedFrame()]);
     page.paint(2);
-    expect(joined.frames()).toHaveLength(1);
+    expect(joined.frames()).toHaveLength(2);
   });
 
   it.each(["event blocked", "frame allowed", "stale blocked"])(

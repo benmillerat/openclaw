@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
 import type {
   BoardMcpAppDescriptor,
   BoardOp,
@@ -136,6 +137,43 @@ export function resolveBoardWidgetPutParams(
   nameIdentities: ReadonlyMap<string, BoardWidgetNameIdentityMarker>,
 ): BoardWidgetMaterializedPutParams {
   const generatedIdentity = params.generatedIdentity;
+  if (params.placement?.ensureTab) {
+    const { content, name, placement } = params;
+    if (
+      content.kind !== "plugin" ||
+      generatedIdentity ||
+      placement.tabId ||
+      placement.after ||
+      params.declared ||
+      !/^[a-z0-9-]{1,36}$/u.test(name)
+    ) {
+      throw new BoardValidationError(
+        "invalid_operation",
+        "ensureTab requires a short plugin widget name without other placement or identity options",
+      );
+    }
+    const matching = prior.widgets.find(
+      (widget) =>
+        (widget.name === name ||
+          (widget.name.startsWith(name + "-") &&
+            /^\d+$/u.test(widget.name.slice(name.length + 1)))) &&
+        widget.contentKind === "plugin" &&
+        widget.pluginKind === content.pluginKind &&
+        isDeepStrictEqual(widget.props, content.props),
+    );
+    if (matching) {
+      return { ...params, name: matching.name };
+    }
+    const taken = new Set([
+      ...prior.tabs.map((tab) => tab.tabId),
+      ...prior.widgets.map((widget) => widget.name),
+    ]);
+    let candidate = name;
+    for (let suffix = 2; taken.has(candidate); suffix++) {
+      candidate = `${name}-${suffix}`;
+    }
+    return { ...params, name: candidate, placement: { ...placement, tabId: candidate } };
+  }
   if (!generatedIdentity) {
     return params;
   }
@@ -239,7 +277,17 @@ export function createBoardWidgetPutSnapshot(
     );
   }
   let layout = normalizeBoardLayout(prior);
-  if (layout.tabs.length === 0) {
+  if (params.placement?.ensureTab) {
+    if (prior.widgets.some((widget) => widget.name === params.name)) {
+      return prior;
+    }
+    layout.tabs.push({
+      tabId: params.name,
+      title: params.title ?? params.name,
+      position: layout.tabs.length,
+      chatDock: "right",
+    });
+  } else if (layout.tabs.length === 0) {
     layout.tabs.push({ tabId: "main", title: "Main", position: 0, chatDock: "right" });
   }
   const existing = layout.widgets.find((widget) => widget.name === params.name);

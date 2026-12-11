@@ -85,7 +85,10 @@ use its stable widget name instead of a tab ID:
 { "action": "snapshot", "dashboard": "service-status", "refs": "aria" }
 ```
 
-The `dashboard` selector applies to the current session. Create the saved
+The `dashboard` selector applies to the current session. For a browser opened
+from the [session shortcut](/web/control-ui/panels#browser-panel), use the
+existing widget name (usually `session-browser`). The agent and all viewers,
+including administrators, use its isolated context. For a new dashboard, create the
 `browser:dashboard` widget with the `dashboard` tool first; its props choose
 the URL and optional managed profile. `browser` resolves the same page shown
 in the dashboard for snapshots, clicks, typing, and navigation. Do not combine

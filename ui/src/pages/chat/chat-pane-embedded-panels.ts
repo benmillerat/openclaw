@@ -25,6 +25,72 @@ function panelExternalLink(href: string | null | undefined, label: string) {
   return href ? { href, label } : undefined;
 }
 
+export type PanelLauncherOption = Pick<
+  SidebarPanelDefinition,
+  "slot" | "label" | "icon" | "iconSvg" | "available" | "unavailableReason" | "shortcut"
+> & { open: () => void };
+
+const quickSlots: SidebarSlotId[] = ["companion", "workspace", "browser"];
+const exploreSlots: Record<"desktop" | "mobile", SidebarSlotId[]> = {
+  desktop: [
+    "detail",
+    "context",
+    "link-reader",
+    "dashboard",
+    "subagents",
+    "processes",
+    "terminal",
+    "desktop",
+    "portal",
+  ],
+  mobile: ["detail", "link-reader", "subagents", "processes", "desktop", "portal", "dashboard"],
+};
+
+export function panelLauncherSections(
+  definitions: readonly SidebarPanelDefinition[],
+  presentation: "desktop" | "mobile",
+  onOpen: (slot: SidebarSlotId) => void,
+) {
+  const option = (definition: SidebarPanelDefinition): PanelLauncherOption => ({
+    ...definition,
+    open: () => {
+      definition.prepare?.();
+      onOpen(definition.slot);
+    },
+  });
+  const quick: PanelLauncherOption[] = [];
+  for (const slot of quickSlots) {
+    const definition = definitions.find((type) => type.slot === slot);
+    if (definition?.sessionBrowser) {
+      const { open, unavailableReason } = definition.sessionBrowser;
+      quick.push({
+        slot,
+        label: t("chat.sidePanel.browser"),
+        icon: definition.icon,
+        shortcut: SIDEBAR_PANEL_SHORTCUTS.browser.combo,
+        available: !unavailableReason,
+        unavailableReason,
+        open,
+      });
+    } else if (definition && (definition.available || slot === "browser")) {
+      quick.push(option(definition));
+    }
+  }
+  const remaining = definitions.filter(
+    (type) =>
+      type.available &&
+      type.slot !== "conversation" &&
+      (!quickSlots.includes(type.slot) || type.sessionBrowser),
+  );
+  const order = exploreSlots[presentation];
+  const explore = [
+    ...order.flatMap((slot) => remaining.filter((type) => type.slot === slot)),
+    ...remaining.filter((type) => !order.includes(type.slot) && type.slot !== "terminal"),
+    ...remaining.filter((type) => presentation === "mobile" && type.slot === "terminal"),
+  ].map(option);
+  return { quick, explore };
+}
+
 /** One ordered declaration for every chat side-panel slot. */
 export function sidebarPanelDefinitions(
   params?: SidebarPanelDefinitionParams,
@@ -108,6 +174,11 @@ export function sidebarPanelDefinitions(
     definePanel("terminal", "terminal", Boolean(state?.terminalAvailable)),
     {
       ...definePanel("browser", "globe", Boolean(state?.browserPanelAvailable)),
+      ...(params?.sessionBrowser && {
+        label: t("chat.sidePanel.adminBrowser"),
+        shortcut: undefined,
+        sessionBrowser: params.sessionBrowser,
+      }),
       prepare:
         data &&
         state?.browserPanelAvailable &&

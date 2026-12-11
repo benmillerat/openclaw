@@ -31,11 +31,15 @@ export function isBrowserPanelAvailable(snapshot: GatewaySnapshot): boolean {
 /** The session owner checks target membership, tool policy, and sandbox requirements. */
 export function isBrowserDashboardAvailable(
   snapshot: Pick<ApplicationContext["gateway"]["snapshot"], "client" | "phase" | "hello">,
+  sessionOnly = false,
 ): boolean {
-  return (
-    isBrowserPanelAvailable(snapshot) ||
-    canCallGatewayMethod(snapshot, "browser.dashboard.request", "operator.sessions.write")
-  );
+  return (!sessionOnly && isBrowserPanelAvailable(snapshot)) || isSessionBrowserAvailable(snapshot);
+}
+
+export function isSessionBrowserAvailable(
+  snapshot: Pick<ApplicationContext["gateway"]["snapshot"], "client" | "phase" | "hello">,
+): boolean {
+  return canCallGatewayMethod(snapshot, "browser.dashboard.request", "operator.sessions.write");
 }
 
 export function browserPanelSurfaceUnavailableReason(

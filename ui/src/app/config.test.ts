@@ -122,6 +122,15 @@ it("returns an unavailable result for invalid bootstrap data", async () => {
   expect(config.current.serverVersion).toBeNull();
 });
 
+it("restores the Browser panel when the Gateway removes the session opt-in", async () => {
+  documentConfig({ ...documentPayload, browserDefault: "session" });
+  const config = setup();
+  expect(config.current.browserDefault).toBe("session");
+  fetchMock.mockResolvedValueOnce(Response.json(documentPayload));
+  await config.refresh();
+  expect(config.current.browserDefault).toBe("panel");
+});
+
 it("publishes document config before requests and reuses it until invalidated", async () => {
   documentConfig(documentPayload);
   fetchMock.mockImplementation(async () => bootstrapResponse("updated"));

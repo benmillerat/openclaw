@@ -31,8 +31,11 @@ function BrowserDashboardWidgetContent(
 ) {
   const context = useOptionalApplication();
   const gateway = context ? projectGateway(context.gateway) : undefined;
-  const available = () => Boolean(gateway && isBrowserDashboardAvailable(gateway.read().snapshot));
-  const sessionScoped = () => Boolean(gateway && !isBrowserPanelAvailable(gateway.read().snapshot));
+  const shared = () => props.widget?.props?.sessionScoped === true;
+  const available = () =>
+    Boolean(gateway && isBrowserDashboardAvailable(gateway.read().snapshot, shared()));
+  const sessionScoped = () =>
+    shared() || Boolean(gateway && !isBrowserPanelAvailable(gateway.read().snapshot));
   const scope = createMemo(
     () => ({
       client: gateway?.read().snapshot.client,
@@ -68,7 +71,7 @@ function BrowserDashboardWidgetContent(
             !snapshot.client ||
             !isCurrent() ||
             snapshot.client !== binding.client ||
-            !isBrowserDashboardAvailable(snapshot) ||
+            !isBrowserDashboardAvailable(snapshot, shared()) ||
             !widget ||
             pending
           ) {
@@ -91,7 +94,7 @@ function BrowserDashboardWidgetContent(
                   ...props.session,
                   name: widget.name,
                   instanceId,
-                  ...(!isBrowserPanelAvailable(snapshot) ? { sessionScoped: true } : {}),
+                  ...(sessionScoped() ? { sessionScoped: true } : {}),
                 },
                 operation,
               );
@@ -272,7 +275,9 @@ function BrowserDashboardWidgetContent(
                       )}
                     </Show>
                   </div>
-                  <Footer dashboard={state.read().dashboard} pending={state.read().pending} />
+                  <Show when={!shared() || state.read().dashboard}>
+                    <Footer dashboard={state.read().dashboard} pending={state.read().pending} />
+                  </Show>
                   <Show when={tab()}>
                     <Loading on={completion()}>
                       <Errored

@@ -6,7 +6,11 @@ import type {
 import { isConversationConfigChange } from "../../../../src/config/read-dependencies.js";
 import { chatInputOwnerForContext } from "../../app/chat-input-owner.ts";
 import { availableLinkReaders } from "../../app/link-reader-routing.ts";
-import { isDesktopPanelAvailable } from "../../app/panel-availability.ts";
+import { hasNativeBrowserBridge } from "../../app/native-browser-host.ts";
+import {
+  isDesktopPanelAvailable,
+  isSessionBrowserAvailable,
+} from "../../app/panel-availability.ts";
 import {
   disposeQuestionPromptState,
   handleQuestionPromptEvent,
@@ -14,14 +18,19 @@ import {
 import { readPresenceEntries } from "../../app/user-profile.ts";
 import { BROWSER_ANNOTATION_EVENT } from "../../components/browser/browser-annotation-event.ts";
 import { hasModalSurface } from "../../components/overlay-registry.ts";
+import { t } from "../../i18n/index.ts";
+import { registerChatDetailsEnglish } from "../../i18n/locales/en-chat-details.ts";
 import type { ChatSelectionAnnotation } from "../../lib/chat/chat-types.ts";
 import { focusComposerInput } from "../../lib/composer-input.ts";
+import { isGatewayMethodAdvertised } from "../../lib/gateway-methods.ts";
+import { matchesShortcutCombo } from "../../lib/keyboard-shortcut-contract.ts";
 import { modelAuthEventInvalidates } from "../../lib/model-auth-request-state.ts";
 import { isSessionReactionEvent } from "../../lib/protocol-validators.generated/activity.js";
 import { listen } from "../../lib/reactive/listener.ts";
 import { parseCatalogSessionKey } from "../../lib/sessions/catalog-key.ts";
 import { resolveSessionKey } from "../../lib/sessions/navigation.ts";
 import { parseAgentSessionKey } from "../../lib/sessions/session-key.ts";
+import { showToast } from "../../lib/toast.ts";
 import { takeCreatedComposer } from "../new-session/creation-composer-registry.ts";
 import * as chatAvatars from "./chat-avatar.ts";
 import type { ChatCommandDispatchResult } from "./chat-commands.ts";
@@ -45,11 +54,18 @@ import {
   receiveBrowserAnnotation as admitBrowserAnnotation,
 } from "./chat-pane-browser-annotation.ts";
 import { createChatPaneMcpApps } from "./chat-pane-mcp-app.ts";
-import { resolveSidebarPanelShortcut } from "./chat-pane-panel-shortcuts.ts";
+import {
+  resolveSidebarPanelShortcut,
+  SIDEBAR_PANEL_SHORTCUTS,
+} from "./chat-pane-panel-shortcuts.ts";
 import { openPreferredSidebarPanel, releaseAttachmentWorkspaceOwner } from "./chat-pane-rails.ts";
 import { ChatPaneSessionObservation } from "./chat-pane-session-observation.ts";
 import { createChatPaneSessionPanelToggles } from "./chat-pane-session-panel-toggle.ts";
-import { focusChatComposerFromKeydown, stopChatRunFromEscape } from "./chat-pane-shared.ts";
+import {
+  focusChatComposerFromKeydown,
+  stopChatRunFromEscape,
+  type ResolvedBoardView,
+} from "./chat-pane-shared.ts";
 import { resolveSidebarLayoutForBoard } from "./chat-pane-sidebar-layout.ts";
 import * as startupSubscriptions from "./chat-pane-startup-subscriptions.ts";
 import type { ChatPaneInputChanges } from "./chat-pane-state-owner.ts";
@@ -84,6 +100,8 @@ import {
 import { subscribeInitialTurnHandoff } from "./initial-turn-handoff.ts";
 import { applyChatCacheSnapshot, readChatSessionSnapshot } from "./session-message-cache.ts";
 import { closeSlot } from "./sidebar-layout.ts";
+
+registerChatDetailsEnglish();
 
 // Hosts pass one object per explicit attach, so a remounted pane never stages it twice.
 const adoptedWorkContextAttachments = new WeakSet<object>();
@@ -277,6 +295,39 @@ export abstract class ChatPaneLifecycle extends ChatPaneSessionObservation {
     })();
   }
 
+  protected sessionBrowserLauncher(board?: ResolvedBoardView) {
+    if (this.context.config.current.browserDefault !== "session" || hasNativeBrowserBridge()) {
+      return undefined;
+    }
+    const snapshot = this.context.gateway.snapshot;
+    const view = board ?? this.resolveBoardView();
+    let unavailableReason: string | undefined;
+    if (snapshot.phase !== "connected") {
+      unavailableReason = t("chat.sidePanel.browserUnavailableReason.disconnected");
+    } else if (this.compact || this.history.catalogHost) {
+      unavailableReason = t("chat.sidePanel.browserUnavailableReason.sessionRequired");
+    } else if (
+      this.context.config.current.browserEnabled === false ||
+      !isGatewayMethodAdvertised(snapshot, "browser.dashboard.request") ||
+      !isGatewayMethodAdvertised(snapshot, "board.get") ||
+      !isGatewayMethodAdvertised(snapshot, "board.widget.put")
+    ) {
+      unavailableReason = t("chat.sidePanel.browserUnavailableReason.sessionUnavailable");
+    } else if (!isSessionBrowserAvailable(snapshot) || !view.provider.canMutate) {
+      unavailableReason = t("chat.sidePanel.browserUnavailableReason.sessionPermission");
+    }
+    return {
+      unavailableReason,
+      open: () => {
+        if (unavailableReason) {
+          showToast({ severity: "error", message: unavailableReason, anchor: this.element });
+          return;
+        }
+        void this.openSessionBrowser();
+      },
+    };
+  }
+
   protected readonly handleDocumentKeydown = (event: KeyboardEvent) => {
     const state = this.state;
     // Retained panes keep their document listeners; only the current input owner
@@ -290,6 +341,14 @@ export abstract class ChatPaneLifecycle extends ChatPaneSessionObservation {
       this.handleArchiveSessionShortcut(event)
     ) {
       return;
+    }
+    if (matchesShortcutCombo(SIDEBAR_PANEL_SHORTCUTS.browser.combo, event)) {
+      const browser = this.sessionBrowserLauncher();
+      if (browser) {
+        event.preventDefault();
+        browser.open();
+        return;
+      }
     }
     const discussionState = this.sessionDiscussion.snapshot.states.get(state.sessionKey.trim());
     const slot = resolveSidebarPanelShortcut(event, () => ({

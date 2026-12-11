@@ -76,6 +76,7 @@ export function createMockBoardProvider(rawSessionKey: string): BoardProvider & 
     },
     pinWidget: unsupportedPin,
     pinMcpApp: unsupportedPin,
+    ensureSessionBrowser: unsupportedPin,
     widgetFrameUrl(name, revision) {
       return (
         snapshot$.value.widgets.find(
