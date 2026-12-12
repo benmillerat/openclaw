@@ -652,7 +652,9 @@ export async function createPageViaPlaywright(
     return {
       targetId: tid,
       title,
-      url: page.url(),
+      get url() {
+        return retainedPage.url();
+      },
       type: "page",
       close,
       isCurrent: () =>

@@ -36,7 +36,7 @@ export type SessionBrowserAuthority = NonNullable<
 export type SessionBrowserDashboard = {
   definition: BrowserDashboardDefinition;
   session: SessionBrowserAuthority["target"];
-  paused: boolean;
+  resumeUrl?: string;
   page?: PlaywrightOwnedPage;
   viewportOwner?: AbortSignal;
   signal: AbortSignal;

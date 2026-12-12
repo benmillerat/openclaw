@@ -72,10 +72,11 @@ class Authority implements SessionBrowserAuthority {
   release() {}
   revokeActor = () => this.actor.abort(new Error("actor revoked"));
 }
-function page(id: string) {
+function page(id: string, url = definition.url) {
   let current = true;
   return {
     targetId: id,
+    url,
     isCurrent: () => current,
     close: vi.fn(async () => {
       current = false;
@@ -168,6 +169,8 @@ it("inspects without starting Chromium and preserves explicit Stop until Resume"
   expect(inspect.response.paused).toBe(false);
   expect(mocked.create).not.toHaveBeenCalled();
   expect(emit).not.toHaveBeenCalled();
+  const lastUrl = "https://example.test/redirected?view=full#details";
+  mocked.create.mockResolvedValueOnce(page("first", lastUrl));
   const opened = await access(owner);
   expect(opened.response.browserTab).toBeDefined();
   expect(emit.mock.calls).toEqual([changed]);
@@ -183,19 +186,54 @@ it("inspects without starting Chromium and preserves explicit Stop until Resume"
   await access(viewer, { operation: "open", resume: true });
   expect(emit.mock.calls).toEqual([changed, changed]);
   expect(mocked.create).toHaveBeenCalledTimes(2);
+  expect(mocked.create).toHaveBeenLastCalledWith(
+    expect.objectContaining({ url: lastUrl, isolatedContext: true }),
+  );
 });
 
 it("notifies stopped viewers when a second resume attempt succeeds", async () => {
   const emit = vi.fn();
   getBrowserStateRuntime().dashboardEvents = { emit, onSessionsChanged: vi.fn() };
+  const lastUrl = "https://example.test/article";
+  mocked.create.mockResolvedValueOnce(page("first", lastUrl));
+  await access(owner);
+  await access(owner, { operation: "stop" });
   await access(owner, { operation: "stop" });
   emit.mockClear();
   const resume = () => access(owner, { operation: "open", resume: true });
   mocked.create.mockRejectedValueOnce(new Error("Browser launch failed"));
   await expect(resume()).rejects.toThrow("Browser launch failed");
   expect(emit).not.toHaveBeenCalled();
+  expect((await access()).response.paused).toBe(true);
   await resume();
+  expect(mocked.create).toHaveBeenLastCalledWith(expect.objectContaining({ url: lastUrl }));
   expect(emit).toHaveBeenCalledOnce();
+});
+
+it.each(["about:blank", "data:text/html,test", "https://user@example.test/"])(
+  "resumes at the widget URL when the stopped page is %s",
+  async (url) => {
+    mocked.create.mockResolvedValueOnce(page("first", url));
+    await access(owner);
+    await access(owner, { operation: "stop" });
+    await access(owner, { operation: "open", resume: true });
+    expect(mocked.create).toHaveBeenLastCalledWith(
+      expect.objectContaining({ url: definition.url }),
+    );
+  },
+);
+
+it("discards the stopped address if the widget is removed during resume", async () => {
+  const { resource } = await access(owner, { operation: "stop" });
+  mocked.create.mockImplementationOnce(async () => {
+    mocked.definition.mockResolvedValue(undefined);
+    return page("discarded");
+  });
+  await expect(access(owner, { operation: "open", resume: true })).rejects.toThrow(
+    "removed or replaced",
+  );
+  expect(getBrowserStateRuntime().sessionDashboards?.size).toBe(0);
+  expect(resource.signal.aborted).toBe(true);
 });
 
 it.each(["definition change", "session retirement"])("closes its context on %s", async (reason) => {

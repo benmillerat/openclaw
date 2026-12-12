@@ -1,6 +1,7 @@
 import { enqueueKeyedTask } from "openclaw/plugin-sdk/keyed-async-queue";
 import { createBrowserControlContext, getBrowserControlState } from "./browser-control-state.js";
 import {
+  dashboardUrl,
   readBrowserDashboardDefinition,
   sameBrowserDashboardDefinition,
 } from "./browser-dashboard-definition.js";
@@ -38,7 +39,7 @@ function response(resource: SessionBrowserDashboard): BrowserDashboardResponse {
     revision: definition.revision,
     url: definition.url,
     title: definition.title,
-    paused: resource.paused,
+    paused: resource.resumeUrl !== undefined,
     stopping: false,
     ...(resource.page
       ? {
@@ -57,13 +58,23 @@ async function createResource(
   authority: SessionBrowserAuthority,
   signal: AbortSignal | undefined,
   operation: "inspect" | "open" | "stop",
+  previous?: SessionBrowserDashboard,
 ): Promise<SessionBrowserDashboard> {
   const runtime = getBrowserStateRuntime();
   const resources = (runtime.sessionDashboards ??= new Map());
-  if (resources.size >= MAX_SESSION_DASHBOARDS) {
+  if (!previous && resources.size >= MAX_SESSION_DASHBOARDS) {
     throw new Error(
       "The Gateway has reached its isolated dashboard limit. Remove an unused browser widget and retry.",
     );
+  }
+  const resumeUrl =
+    operation === "stop"
+      ? (dashboardUrl.safeParse(previous?.page?.url).data ?? definition.url)
+      : undefined;
+  const stopped = previous?.resumeUrl === undefined ? undefined : previous;
+  if (previous && !stopped) {
+    await previous.close();
+    authority.assertCurrent();
   }
   const session = authority.retainSession();
   const controller = new AbortController();
@@ -104,7 +115,7 @@ async function createResource(
   const resource: SessionBrowserDashboard = {
     definition,
     session: authority.target,
-    paused: operation === "stop",
+    resumeUrl,
     signal: controller.signal,
     assertCurrent,
     assertDefinitionCurrent: async () => {
@@ -177,7 +188,7 @@ async function createResource(
       }
       resource.page = await playwright.createPageViaPlaywright({
         cdpUrl: profileContext.profile.cdpUrl,
-        url: definition.url,
+        url: stopped?.resumeUrl ?? definition.url,
         isolatedContext: true,
         assertCurrent: () => {
           authority.assertCurrent();
@@ -199,12 +210,21 @@ async function createResource(
       authority.assertCurrent();
     }
     assertCurrent();
+    if (stopped) {
+      await stopped.close();
+    }
     if (operation !== "inspect") {
       emitDashboardChanged(definition, { runtime }, "operator.write");
     }
     return resource;
   } catch (error) {
+    if (stopped && controller.signal.aborted) {
+      await stopped.close();
+    }
     await close();
+    if (stopped && !stopped.signal.aborted && !resources.has(key)) {
+      resources.set(key, stopped);
+    }
     throw error;
   }
 }
@@ -291,17 +311,19 @@ export async function accessSessionBrowserDashboard(
         authority.assertCurrent();
       }
       if (
-        resource &&
-        (options.operation === "stop" ||
-          (options.operation === "open" &&
-            ((options.resume && resource.paused) || (!resource.page && !resource.paused))))
+        !resource ||
+        (options.operation === "stop" && resource.resumeUrl === undefined) ||
+        (options.operation === "open" &&
+          !resource.page &&
+          (resource.resumeUrl === undefined || options.resume))
       ) {
-        await resource.close();
-        resource = undefined;
-        authority.assertCurrent();
-      }
-      if (!resource) {
-        resource = await createResource(definition, authority, options.signal, options.operation);
+        resource = await createResource(
+          definition,
+          authority,
+          options.signal,
+          options.operation,
+          resource,
+        );
       }
       authority.assertCurrent();
       resource.assertCurrent();

@@ -9,7 +9,7 @@ import { getBrowserStateRuntime } from "./browser-runtime-state.js";
 
 const BROWSER_DASHBOARD_WIDGET_KIND = "browser:dashboard";
 
-const dashboardUrl = z
+export const dashboardUrl = z
   .string()
   .min(1)
   .max(4096)

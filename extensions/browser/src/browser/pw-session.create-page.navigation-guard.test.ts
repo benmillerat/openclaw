@@ -277,6 +277,12 @@ afterEach(async () => {
 });
 
 describe("pw-session createPageViaPlaywright navigation guard", () => {
+  it("reports subsequent navigation through the owned page", async () => {
+    const owned = await create({ url: "about:blank" });
+    f.pageUrl.mockReturnValue(publicUrl);
+    expect(owned.url).toBe(publicUrl);
+    await owned.close();
+  });
   it("does not navigate after preview authority is revoked during page preparation", async () => {
     let current = true;
     vi.spyOn(f.page.context(), "newPage").mockImplementationOnce(async () => {
