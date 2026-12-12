@@ -303,10 +303,6 @@ export function createBrowserPanel(host: BrowserPanelHost, notify: () => void) {
       return viewport.observedViewportSize;
     },
 
-    activateViewport(): void {
-      viewport.activate();
-    },
-
     handleViewportResize(width: number, height: number): void {
       viewport.resize(width, height);
       stream.resize();

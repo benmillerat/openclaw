@@ -123,10 +123,10 @@ it.each([
   expect(m.access).not.toHaveBeenCalled();
 });
 
-it("follows one session viewer until another interacts or the first disconnects", async () => {
+it("keeps the first panel's size across other viewers' input and disconnection", async () => {
   const member = new AbortController();
   const admin = new AbortController();
-  const fit = (viewer: AbortController, width: number, operatorInput = false) =>
+  const resize = (viewer: AbortController, width: number, operatorInput?: boolean) =>
     request(
       "/act",
       {
@@ -136,19 +136,39 @@ it("follows one session viewer until another interacts or the first disconnects"
       viewer.signal,
     );
 
-  await fit(member, 450);
-  const passive = await fit(admin, 710);
+  await request(
+    "/dashboard",
+    { dashboard: undefined, body: { name: "review", instanceId: "widget" } },
+    new AbortController().signal,
+  );
+  await request("/dashboard", { body: {} }, member.signal);
+  await request("/dashboard", { body: {} }, admin.signal);
+  const observerTabs = await request("/tabs", { method: "GET" }, admin.signal);
+  expect(observerTabs).toHaveBeenCalledWith(
+    true,
+    expect.objectContaining({ canAutoResizeViewport: false }),
+  );
+  const passive = await resize(admin, 710, false);
   expect(passive).toHaveBeenCalledWith(true, { ok: true, resized: false });
-  m.dispatch.mockResolvedValueOnce({ status: 400, body: { error: "Resize failed" } });
-  await fit(admin, 680, true);
-  await request("/act", { body: { kind: "resize", width: 610, height: 900 } }, admin.signal);
-  await fit(member, 510);
-  await fit(admin, 710, true);
-  await fit(member, 520);
-  admin.abort();
-  await fit(member, 540);
-  expect(m.dispatch.mock.calls.map(([call]) => call.body.width)).toEqual([
-    450, 680, 610, 510, 710, 540,
+  await resize(member, 450, false);
+  await request(
+    "/operator/input",
+    { body: { inputs: [{ kind: "clickCoords", x: 25, y: 50 }] } },
+    admin.signal,
+  );
+  await resize(admin, 680, true);
+  await resize(admin, 610);
+  await resize(member, 510, false);
+  member.abort();
+  await request("/dashboard", { body: {} }, admin.signal);
+  await resize(admin, 720, true);
+  await resize(member, 610, false);
+  await request("/act", { body: { kind: "press", key: "PageDown" } }, admin.signal);
+  expect(m.dispatch.mock.calls.map(([call]) => call)).toMatchObject([
+    { body: { kind: "resize", width: 450 } },
+    { path: "/operator/input", body: { inputs: [{ kind: "clickCoords", x: 25, y: 50 }] } },
+    { body: { kind: "resize", width: 510 } },
+    { body: { kind: "press", key: "PageDown" } },
   ]);
 });
 

@@ -230,10 +230,11 @@ If a site asks for a passkey while you are viewing a headed managed Chrome tab, 
 
 Wheel scrolling targets the scrollable container under the pointer, including reversed chat lists and horizontal lists in left-to-right or right-to-left layouts.
 
-In a shared session browser, the page fits the first viewer’s available space.
-Other viewers see the same page scaled to fit their own panels. Click the
-address bar or interact with the page to make it follow your panel size.
-Opening the same tab in another window leaves the active viewer’s layout alone.
+In a shared session browser, the page follows the size of the first panel
+that opens the widget. Other viewers see the same page scaled to fit their
+panels. Everyone with write access can click, scroll, and type without
+changing the page size. If the first viewer leaves, the page keeps its last
+size. After you stop the browser, the panel that resumes it sets the new size.
 
 While the administrator panel or a profile-backed Browser dashboard is visible, a later remote resize also
 resynchronizes the page to the available space. Hidden panels leave the remote

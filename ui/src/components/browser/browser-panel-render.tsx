@@ -530,8 +530,6 @@ export function BrowserPanelChrome(
   return (
     <section
       class={["bp", `bp--${props.embedded ? "embedded" : props.dock}`]}
-      onClick={() => props.controller.activateViewport()}
-      onKeyDown={() => props.controller.activateViewport()}
       style={
         props.embedded
           ? undefined

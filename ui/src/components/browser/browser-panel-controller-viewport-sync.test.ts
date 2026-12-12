@@ -68,14 +68,18 @@ it.each([false, true, undefined])(
   },
 );
 
-it("lets a different session viewer resize without fighting the next frame", async () => {
-  const resizes: BrowserRequestEnvelope[] = [];
+it("forwards shared page input without fitting the remote viewport to the viewer", async () => {
+  const actions: BrowserRequestEnvelope[] = [];
   const { client } = createBrowserClient(
     async (request) => {
-      if (request.body?.kind === "resize") {
-        resizes.push(request);
+      if (request.path === "/screenshot") {
+        return screenshot(targetId);
       }
-      return { ok: true };
+      if (request.body?.kind === "resize" || request.query?.operatorInput) {
+        actions.push(request);
+        return { ok: true, sent: 1 };
+      }
+      return metrics(700, 800);
     },
     { sessionScoped: true },
   );
@@ -93,25 +97,25 @@ it("lets a different session viewer resize without fighting the next frame", asy
   frame(1280);
   panel.handleViewportResize(450, 800);
   await vi.advanceTimersByTimeAsync(300);
-  expect(resizes).toHaveLength(1);
   frame(450);
   await vi.advanceTimersByTimeAsync(300);
   frame(700);
   await vi.advanceTimersByTimeAsync(600);
-  expect(resizes).toHaveLength(1);
-  panel.activateViewport();
-  await vi.advanceTimersByTimeAsync(300);
-  expect(resizes[1]).toMatchObject({
-    body: { kind: "resize", width: 450, height: 800 },
-    query: { operatorInput: true },
-  });
-  frame(450);
-  panel.activateViewport();
-  await vi.advanceTimersByTimeAsync(300);
-  expect(resizes).toHaveLength(2);
+  expect(actions).toHaveLength(1);
+  panel.input.handleStageClick(new MouseEvent("click", { clientX: 25, clientY: 50 }));
+  panel.input.handleWheel(new WheelEvent("wheel", { deltaY: 60, cancelable: true }));
+  await vi.advanceTimersByTimeAsync(600);
+  expect(actions).toMatchObject([
+    { body: { kind: "resize", width: 450, height: 800 }, query: { operatorInput: false } },
+    { path: "/operator/input", body: { inputs: [{ kind: "clickCoords", x: 175, y: 400 }] } },
+    { body: { kind: "evaluate" }, query: { operatorInput: true } },
+  ]);
   panel.handleViewportResize(640, 800);
   await vi.advanceTimersByTimeAsync(300);
-  expect(resizes[2]).toMatchObject({ body: { width: 640 }, query: { operatorInput: true } });
+  expect(actions[3]).toMatchObject({
+    body: { kind: "resize", width: 640, height: 800 },
+    query: { operatorInput: false },
+  });
   panel.suspendView();
 });
 
