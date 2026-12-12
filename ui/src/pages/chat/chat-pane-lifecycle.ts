@@ -6,7 +6,6 @@ import type {
 import { isConversationConfigChange } from "../../../../src/config/read-dependencies.js";
 import { chatInputOwnerForContext } from "../../app/chat-input-owner.ts";
 import { availableLinkReaders } from "../../app/link-reader-routing.ts";
-import { hasNativeBrowserBridge } from "../../app/native-browser-host.ts";
 import {
   isDesktopPanelAvailable,
   isSessionBrowserAvailable,
@@ -296,7 +295,7 @@ export abstract class ChatPaneLifecycle extends ChatPaneSessionObservation {
   }
 
   protected sessionBrowserLauncher(board?: ResolvedBoardView) {
-    if (this.context.config.current.browserDefault !== "session" || hasNativeBrowserBridge()) {
+    if (this.context.config.current.browserDefault !== "session") {
       return undefined;
     }
     const snapshot = this.context.gateway.snapshot;

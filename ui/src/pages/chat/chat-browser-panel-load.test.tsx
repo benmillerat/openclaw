@@ -1,6 +1,6 @@
 /* @vitest-environment jsdom */
 
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { browserPanelSurfaceUnavailableReason } from "../../app/panel-availability.ts";
 import { sidebarPanelFixtureParams } from "../../test-helpers/chat-pane-embedded-panels.ts";
 import { gatewayHelloForMethods } from "../../test-helpers/gateway-methods.ts";
@@ -17,9 +17,16 @@ afterEach(cleanupSolid);
 it.each([
   ["desktop", SidebarPanelLauncher],
   ["mobile", MobilePanelLauncher],
+  ["Mac", SidebarPanelLauncher],
 ] as const)(
-  "opens the session browser from Quick access and keeps the admin panel separate in %s",
-  (_presentation, Launcher) => {
+  "opens the session browser from Quick access and keeps the browser panel separate in %s",
+  (presentation, Launcher) => {
+    if (presentation === "Mac") {
+      vi.stubGlobal("webkit", { messageHandlers: { openclawBrowser: { postMessage: vi.fn() } } });
+      onTestFinished(() => {
+        vi.unstubAllGlobals();
+      });
+    }
     const { state } = createTestChatPane();
     state.browserPanelAvailable = true;
     const open = vi.fn();
@@ -31,7 +38,9 @@ it.each([
     view.getByRole("button", { name: /^Browser/ }).click();
     expect(open).toHaveBeenCalledOnce();
     expect(openPanel).not.toHaveBeenCalled();
-    view.getByRole("button", { name: "Admin browser" }).click();
+    view
+      .getByRole("button", { name: presentation === "Mac" ? "Mac browser" : "Admin browser" })
+      .click();
     expect(openPanel).toHaveBeenCalledExactlyOnceWith("browser");
   },
 );

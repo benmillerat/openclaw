@@ -1,4 +1,5 @@
 import type { ControlUiPanel } from "../../../../src/plugin-sdk/control-ui.js";
+import { hasNativeBrowserBridge } from "../../app/native-browser-host.ts";
 import { isIconName } from "../../components/icon-data.ts";
 import type { IconName } from "../../components/solid/icon.tsx";
 import { t } from "../../i18n/index.ts";
@@ -175,7 +176,9 @@ export function sidebarPanelDefinitions(
     {
       ...definePanel("browser", "globe", Boolean(state?.browserPanelAvailable)),
       ...(params?.sessionBrowser && {
-        label: t("chat.sidePanel.adminBrowser"),
+        label: hasNativeBrowserBridge()
+          ? t("chat.sidePanel.macBrowser")
+          : t("chat.sidePanel.adminBrowser"),
         shortcut: undefined,
         sessionBrowser: params.sessionBrowser,
       }),

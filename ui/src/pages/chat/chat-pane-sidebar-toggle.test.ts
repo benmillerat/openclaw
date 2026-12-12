@@ -78,12 +78,23 @@ function shortcutPane() {
 afterEach(() => document.body.replaceChildren());
 
 describe("chat pane sidebar toggles", () => {
-  it.each(["operator.sessions.write", "operator.admin"])(
-    "opens the session browser from the Browser shortcut with %s",
-    async (scope) => {
+  it.each([
+    ["web", "operator.sessions.write"],
+    ["web", "operator.admin"],
+    ["Mac", "operator.sessions.write"],
+    ["Mac", "operator.admin"],
+  ] as const)(
+    "opens the session browser from the %s Browser shortcut with %s",
+    async (client, scope) => {
+      if (client === "Mac") {
+        vi.stubGlobal("webkit", { messageHandlers: { openclawBrowser: { postMessage: vi.fn() } } });
+        onTestFinished(() => {
+          vi.unstubAllGlobals();
+        });
+      }
       const { pane, state, dispatch, visible } = shortcutPane();
       pane.context.config.current.browserDefault = "session";
-      state.browserPanelAvailable = scope === "operator.admin";
+      state.browserPanelAvailable = client === "Mac" || scope === "operator.admin";
       pane.context.gateway.snapshot.hello = gatewayHelloForMethods(
         ["board.get", "board.widget.put", "browser.dashboard.request", "browser.request"],
         [scope],

@@ -192,8 +192,8 @@ supported by the terminal renderer, even with a ligature-capable font.
 ## Browser panel
 
 By default, **Quick access → Browser** and **Ctrl+Alt+Shift+U** (**Command+Option+Shift+U**
-on macOS) open the administrator panel. To let session writers open a shared
-page directly, select **Session** under **Settings → Infrastructure → Gateway →
+on macOS) open the browser panel. To let session writers open a shared page
+directly in the web and Mac apps, select **Session** under **Settings → Infrastructure → Gateway →
 Web app → Browser shortcut destination** or set this option on the Gateway:
 
 ```json5
@@ -202,17 +202,18 @@ Web app → Browser shortcut destination** or set this option on the Gateway:
 }
 ```
 
-Reload the web app. The first click creates a [Browser dashboard](/web/dashboards#session-writer-access)
+Reload the dashboard in each app. The first click creates a [Browser dashboard](/web/dashboards#session-writer-access)
 in its own tab beside chat. Other writers in that session, including administrators,
-can open the same tab. Administrators can still choose **Explore panels → Admin browser**
-for their managed profile. If the shared browser is unavailable, check session write
+can open the same tab. If the shared browser is unavailable, check session write
 access, the Browser plugin and the session’s tool and sandbox policies.
+
+With **Session** selected, use **Explore panels → Mac browser** or **⌘T**
+for a local Mac tab. External links still open in Mac tabs. In the web app,
+administrators can choose **Explore panels → Admin browser** for their managed profile.
 
 Set `browserDefault` to `"panel"` or remove the key and reload to restore
 the default shortcut. The session keeps its dashboard.
 
-In the Mac app, **+ → Browser** opens another Mac tab. In the web app,
-use **+ → Admin browser** when the shortcut opens the session dashboard.
 Pages owned by dashboards stay out of the Agent browser tab list.
 Closing one tab or choosing **Close all tabs** leaves those pages running.
 Use **Stop** in the dashboard to stop its browser.

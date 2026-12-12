@@ -250,7 +250,7 @@ export const RUNTIME_FIELD_HELP: Record<string, string> = {
   "gateway.controlUi.communityInvite":
     "Show a dismissible Community card in the web app sidebar (default on), with Discord, Reddit, and X links. Set false to hide it for every browser using this UI deployment. Changes apply after browser refresh or reconnect. Existing browser-local dismissals remain honored.",
   "gateway.controlUi.browserDefault":
-    'Choose where Quick access → Browser and its keyboard shortcut open in the web app. Use "panel" (default) for the administrator browser panel or "session" for the shared browser widget in the current session. Reload the web app to apply changes. Browser permissions stay the same.',
+    'Choose where Quick access → Browser and its keyboard shortcut open in the web and Mac apps. Use "panel" (default) for the browser panel or "session" for the shared browser widget in the current session. Reload the dashboard to apply changes. Browser permissions stay the same.',
   "gateway.controlUi.newSessionModelDefaults":
     'Choose "configured" to start fresh web app drafts with the selected agent’s configured model, runtime and reasoning defaults instead of remembered selections. Default: "last-used". Explicit draft and conversation choices remain editable; Fast Mode and placement preferences are unchanged. Applies after browser refresh or reconnect.',
   "gateway.controlUi.github.host":

@@ -7,6 +7,7 @@ const enChatDetails = {
       conversationEmpty: "The conversation for this task.",
       reviewEmpty: "Open a change, file, image, or tool result to review it here.",
       adminBrowser: "Admin browser",
+      macBrowser: "Mac browser",
       browserUnavailableReason: {
         sessionPermission: "Ask for write access to this session to use Browser.",
         sessionUnavailable: "Ask an administrator to enable Browser and session dashboards.",
