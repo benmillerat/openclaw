@@ -375,9 +375,12 @@ The context survives a normal turn ending or a viewer disconnecting. Revoking a
 person's access stops their viewer and operations without destroying the context
 for other authorized collaborators. Resetting or deleting the session, removing
 the widget, retiring the browser profile, or restarting the Gateway closes the
-context. Session browser's Stop state is in memory; Resume starts from the saved
-widget URL. The Gateway retains at most 64 isolated dashboard records; remove an
-unused browser widget if that limit is reached.
+context. **Stop browser** pauses the shared browser for everyone. When a writer
+selects **Resume browser**, the browser starts from the saved widget URL and
+other viewers with `operator.write` or `operator.admin` reconnect automatically.
+Viewers with only `operator.sessions.write` can reload the dashboard. The Gateway
+keeps the stopped state in memory and retains at most 64 isolated dashboard
+records. Remove an unused browser widget if you reach that limit.
 
 Sessions that require a sandbox or have locked model selection cannot use this
 mode. An isolated Gateway browser context is not a sandbox backend. The existing

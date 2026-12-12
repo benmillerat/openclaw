@@ -4,6 +4,7 @@ import {
   readBrowserDashboardDefinition,
   sameBrowserDashboardDefinition,
 } from "./browser-dashboard-definition.js";
+import { emitDashboardChanged } from "./browser-dashboard-records.js";
 import type {
   BrowserDashboardDefinition,
   BrowserDashboardRequest,
@@ -198,6 +199,9 @@ async function createResource(
       authority.assertCurrent();
     }
     assertCurrent();
+    if (operation !== "inspect") {
+      emitDashboardChanged(definition, { runtime }, "operator.write");
+    }
     return resource;
   } catch (error) {
     await close();

@@ -18,6 +18,7 @@ const logger = createSubsystemLogger("browser");
 export function emitDashboardChanged(
   definition: BrowserDashboardDefinition,
   authority: BrowserSessionTabAuthority,
+  scope: "operator.admin" | "operator.write" = "operator.admin",
 ): void {
   try {
     authority.runtime?.dashboardEvents?.emit(
@@ -27,7 +28,7 @@ export function emitDashboardChanged(
         name: definition.name,
         instanceId: definition.instanceId,
       },
-      { scope: "operator.admin" },
+      { scope },
     );
   } catch (error) {
     logger.warn(`Browser dashboard invalidation unavailable: ${String(error)}`);

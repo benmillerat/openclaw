@@ -156,16 +156,46 @@ it("allocates one isolated context for concurrent viewers and keeps it across ac
 });
 
 it("inspects without starting Chromium and preserves explicit Stop until Resume", async () => {
+  const emit = vi.fn();
+  getBrowserStateRuntime().dashboardEvents = { emit, onSessionsChanged: vi.fn() };
+  const changed = [
+    "dashboard_changed",
+    { sessionKey: request.sessionKey, name: request.name, instanceId: definition.instanceId },
+    { scope: "operator.write" },
+  ];
+  const viewer = new Authority();
   const inspect = await access(owner, { operation: "inspect" });
   expect(inspect.response.paused).toBe(false);
   expect(mocked.create).not.toHaveBeenCalled();
+  expect(emit).not.toHaveBeenCalled();
   const opened = await access(owner);
   expect(opened.response.browserTab).toBeDefined();
+  expect(emit.mock.calls).toEqual([changed]);
+  emit.mockClear();
+  await access(viewer);
+  expect(emit).not.toHaveBeenCalled();
   await access(owner, { operation: "stop" });
   expect(opened.resource.page?.close).toHaveBeenCalledOnce();
-  expect((await access(owner)).response.paused).toBe(true);
-  await access(owner, { operation: "open", resume: true });
+  expect(emit.mock.calls).toEqual([changed]);
+  expect((await access(viewer, { operation: "inspect" })).response.paused).toBe(true);
+  expect((await access(viewer)).response.paused).toBe(true);
+  expect(emit).toHaveBeenCalledOnce();
+  await access(viewer, { operation: "open", resume: true });
+  expect(emit.mock.calls).toEqual([changed, changed]);
   expect(mocked.create).toHaveBeenCalledTimes(2);
+});
+
+it("notifies stopped viewers when a second resume attempt succeeds", async () => {
+  const emit = vi.fn();
+  getBrowserStateRuntime().dashboardEvents = { emit, onSessionsChanged: vi.fn() };
+  await access(owner, { operation: "stop" });
+  emit.mockClear();
+  const resume = () => access(owner, { operation: "open", resume: true });
+  mocked.create.mockRejectedValueOnce(new Error("Browser launch failed"));
+  await expect(resume()).rejects.toThrow("Browser launch failed");
+  expect(emit).not.toHaveBeenCalled();
+  await resume();
+  expect(emit).toHaveBeenCalledOnce();
 });
 
 it.each(["definition change", "session retirement"])("closes its context on %s", async (reason) => {
