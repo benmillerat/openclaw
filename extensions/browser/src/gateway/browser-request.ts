@@ -215,16 +215,6 @@ export async function handleBrowserGatewayRequest({
             ]
           : [];
       });
-      const tracked = new Set(
-        await registry.filterTrackedSessionBrowserTabs({
-          sessionKey: tabScope.sessionKey,
-          route,
-          profile,
-          tabs,
-          authority,
-        }),
-      );
-      assertRequesterCurrent();
       const referenced = new Set(
         (tabScope.referencedTabs ?? [])
           .filter((tab) => {
@@ -247,18 +237,19 @@ export async function handleBrowserGatewayRequest({
           })
           .map((tab) => tab.targetId),
       );
-      return {
-        ...responseRecord,
-        tabs: tabs
-          .filter(
-            (tab) =>
-              tab.operatorOnly ||
-              tracked.has(tab) ||
-              referenced.has(tab.targetId) ||
-              Boolean(tab.tabId && referenced.has(tab.tabId)),
-          )
-          .map((tab) => tab.value),
-      };
+      const visible = await registry.filterTrackedSessionBrowserTabs({
+        sessionKey: tabScope.sessionKey,
+        route,
+        profile,
+        tabs,
+        authority,
+        includeUntracked: (tab) =>
+          tab.operatorOnly ||
+          referenced.has(tab.targetId) ||
+          Boolean(tab.tabId && referenced.has(tab.tabId)),
+      });
+      assertRequesterCurrent();
+      return { ...responseRecord, tabs: visible.map((tab) => tab.value) };
     }
 
     const sessionTabs = createBrowserToolSessionTabs({

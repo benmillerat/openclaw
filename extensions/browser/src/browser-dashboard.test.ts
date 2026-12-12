@@ -19,7 +19,9 @@ import {
   interceptStoreActions,
   useBrowserDashboardTestHarness,
 } from "./browser-dashboard.test-harness.js";
+import * as control from "./control-service.js";
 import { handleBrowserGatewayRequest } from "./gateway/browser-request.js";
+import { makeRequest } from "./gateway/browser-request.test-support.js";
 
 const browser = vi.hoisted(() => ({
   open: vi.fn(),
@@ -42,13 +44,17 @@ import {
   assertBrowserDashboardTargetCurrent,
 } from "./browser-dashboard.js";
 import { BROWSER_TAB_UNREACHABLE_RETIRE_MS } from "./browser/constants.js";
+import * as dispatcher from "./browser/routes/dispatcher.js";
 import { registerBrowserTabRoutes } from "./browser/routes/tabs.js";
 import {
   createBrowserRouteApp,
   createBrowserRouteResponse,
 } from "./browser/routes/test-helpers.js";
 import type { BrowserRouteContext } from "./browser/server-context.js";
-import { makeBrowserProfile } from "./browser/server-context.test-harness.js";
+import {
+  makeBrowserProfile,
+  makeBrowserServerState,
+} from "./browser/server-context.test-harness.js";
 import { readColdNativeActivity } from "./browser/session-tab-process-state.js";
 import {
   closeTrackedBrowserTabsForSessions,
@@ -114,6 +120,46 @@ describe("Browser dashboard lifetime", () => {
 
     expect(await readBrowserDashboardTabs()).toEqual([]);
     expect(readColdNativeActivity(coldIdentity)).toBeUndefined();
+  });
+
+  it("keeps retained dashboard pages out of closable session tabs even when referenced", async () => {
+    const opened = await requestBrowserDashboard(request);
+    const profile = makeBrowserProfile();
+    const regular = { targetId: "regular", tabId: "t2" };
+    await trackSessionBrowserTab({
+      sessionKey,
+      profile: profile.name,
+      targetId: regular.targetId,
+      ownership: durableOwnership(regular.targetId),
+    });
+    const listing = { running: true, tabs: [{ ...fixture.tabs[0], tabId: "t1" }, regular] };
+    const start = vi
+      .spyOn(control, "startBrowserControlServiceFromConfig")
+      .mockResolvedValue(makeBrowserServerState({ profile }));
+    const routes = vi.spyOn(dispatcher, "createBrowserRouteDispatcher").mockReturnValue({
+      dispatch: async (req) => {
+        await req.assertCurrent?.(profile);
+        return { status: 200, body: listing };
+      },
+    });
+    onTestFinished(() => {
+      start.mockRestore();
+      routes.mockRestore();
+    });
+    const params = { target: "host", method: "GET", path: "/tabs" };
+    const scoped = makeRequest({
+      ...params,
+      tabScope: {
+        sessionKey,
+        referencedTabs: [{ target: "host", profile: profile.name, targetId: "t1" }],
+      },
+    });
+    await handleBrowserGatewayRequest(scoped);
+    expect(scoped.respond).toHaveBeenCalledWith(true, { running: true, tabs: [regular] });
+    const unscoped = makeRequest(params);
+    await handleBrowserGatewayRequest(unscoped);
+    expect(unscoped.respond).toHaveBeenCalledWith(true, listing);
+    expect((await inspectBrowserDashboard(request)).browserTab).toEqual(opened.browserTab);
   });
 
   it("shares one HTTP target across simultaneous views, plugin reload, idle sweep, and transcript reset", async () => {

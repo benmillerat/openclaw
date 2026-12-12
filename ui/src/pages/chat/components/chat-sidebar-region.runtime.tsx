@@ -3,11 +3,6 @@ import { Portal } from "@solidjs/web";
 import { For, Show, createSignal, onSettled } from "solid-js";
 import { registryFor } from "../../../components/overlay-registry.ts";
 import { PANEL_HOSTED_TABS_CHANGE_EVENT } from "../../../components/panel-hosted-tabs.ts";
-import {
-  BROWSER_PANEL_TOGGLE_EVENT,
-  LINK_READER_PANEL_TOGGLE_EVENT,
-  TERMINAL_PANEL_TOGGLE_EVENT,
-} from "../../../components/panel-toggle-contract.ts";
 import { Icon } from "../../../components/solid/icon.tsx";
 import { PanelEmptyState } from "../../../components/solid/panel-empty-state.tsx";
 import { elementRef } from "../../../lib/reactive/element-ref.ts";
@@ -37,6 +32,7 @@ import {
   SidebarPanelLauncher,
   sidebarPanelType,
   readRegionHostedTabs,
+  requestHostedTab,
 } from "./chat-sidebar-region-header.tsx";
 import type { RegionProps, RegionElement, RegionMethods } from "./chat-sidebar-region-types.ts";
 
@@ -249,19 +245,8 @@ function Region(props: RegionProps, host: RegionElement) {
     } else {
       props.callbacks?.openSlot(slot);
     }
-    if (!alreadyOpen) {
-      return;
-    }
-    const request =
-      slot === "browser"
-        ? ([BROWSER_PANEL_TOGGLE_EVENT, { open: true, newTab: true }] as const)
-        : slot === "link-reader"
-          ? ([LINK_READER_PANEL_TOGGLE_EVENT, { open: true, newTab: true }] as const)
-          : slot === "terminal"
-            ? ([TERMINAL_PANEL_TOGGLE_EVENT, { open: true, newSession: true }] as const)
-            : undefined;
-    if (request) {
-      host.deliverPanelEvent(slot, new CustomEvent(request[0], { detail: request[1] }));
+    if (alreadyOpen) {
+      void requestHostedTab(host, slot);
     }
   };
   const hasNativeFileBack = () => {

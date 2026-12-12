@@ -173,6 +173,22 @@ const HOSTED_TAB_REQUESTS = [
   ["terminal", TERMINAL_PANEL_TOGGLE_EVENT, { open: true, newSession: true }],
 ] as const;
 
+export async function requestHostedTab(host: RegionElement, slot: SidebarSlotId) {
+  const request = HOSTED_TAB_REQUESTS.find(([panel]) => panel === slot);
+  if (!request) {
+    return;
+  }
+  if (slot === "browser") {
+    const scope = host.panelIdPrefix;
+    const panel = host.readPanelHost(slot);
+    await host.awaitPanelCommit(slot);
+    if (!host.isConnected || scope !== host.panelIdPrefix || panel !== host.readPanelHost(slot)) {
+      return;
+    }
+  }
+  host.deliverPanelEvent(slot, new CustomEvent(request[1], { detail: { ...request[2] } }));
+}
+
 function TypeMenu(props: SidebarRegionHeaderProps) {
   const id = createUniqueId();
   const openSlots = () =>
@@ -247,12 +263,8 @@ function TypeMenu(props: SidebarRegionHeaderProps) {
         const slot = definition.slot;
         const alreadyOpen = openSlots().has(slot);
         props.callbacks?.openSlot(slot);
-        const request = HOSTED_TAB_REQUESTS.find(([panel]) => panel === slot);
-        if (request && alreadyOpen) {
-          props.host.deliverPanelEvent(
-            slot,
-            new CustomEvent(request[1], { detail: { ...request[2] } }),
-          );
+        if (alreadyOpen) {
+          void requestHostedTab(props.host, slot);
         }
       }}
     />

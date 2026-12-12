@@ -193,7 +193,8 @@ supported by the terminal renderer, even with a ligature-capable font.
 
 By default, **Quick access → Browser** and **Ctrl+Alt+Shift+U** (**Command+Option+Shift+U**
 on macOS) open the administrator panel. To let session writers open a shared
-page directly, set this option on the Gateway that serves the web app.
+page directly, select **Session** under **Settings → Infrastructure → Gateway →
+Web app → Browser shortcut destination** or set this option on the Gateway:
 
 ```json5
 {
@@ -209,6 +210,12 @@ access, the Browser plugin and the session’s tool and sandbox policies.
 
 Set `browserDefault` to `"panel"` or remove the key and reload to restore
 the default shortcut. The session keeps its dashboard.
+
+In the Mac app, **+ → Browser** opens another Mac tab. In the web app,
+use **+ → Admin browser** when the shortcut opens the session dashboard.
+Pages owned by dashboards stay out of the Agent browser tab list.
+Closing one tab or choosing **Close all tabs** leaves those pages running.
+Use **Stop** in the dashboard to stop its browser.
 
 Ask your agent to "open the browser sidebar" or "show the browser side panel"
 to reveal this panel. When the `screen` tool is available, the agent uses

@@ -2,6 +2,11 @@
 
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { GatewayBrowserClient } from "../../../api/gateway.ts";
+import {
+  fakeNativeBrowser,
+  nativeTab,
+  setupNativeBrowserPanelTests,
+} from "../../../components/browser/test-helpers/native-browser.ts";
 import { createOverlay } from "../../../components/overlay-lifecycle.ts";
 import { PRESENTATION_CHANGED_EVENT } from "../../../lib/presentation.ts";
 import { createControlUiPluginHost } from "../../../plugins/control-ui-host.ts";
@@ -22,6 +27,8 @@ import {
   activatePanel,
   openSlot,
   openSidebarNewTab,
+  isSidebarSlotVisible,
+  replaceSidebarNewTab,
   closeSidebarNewTab,
   closeSlot,
   promoteSidebarPanel,
@@ -510,6 +517,54 @@ describe("chat sidebar region", () => {
     expect(region.layout.columns[0]?.panels).toEqual(saved.columns[0]?.panels);
   });
 
+  describe("Mac browser launcher", () => {
+    setupNativeBrowserPanelTests();
+    it("opens a second Mac tab from Quick access when the launcher hides the browser", async () => {
+      const state = createPageState(
+        createInitializationContext(),
+        { afterCommit: () => () => {} },
+        document.createElement("div"),
+      );
+      state.sessionKey = "agent:main:tabs";
+      state.browserPanelAvailable = true;
+      const native = fakeNativeBrowser([
+        nativeTab("first", "https://example.test/", state.sessionKey),
+      ]);
+      const definitions = (layout: SidebarLayout) => {
+        state.sidebarLayout = layout;
+        return sidebarPanelDefinitions(
+          sidebarPanelFixtureParams(state, {
+            browserPresented: isSidebarSlotVisible(layout, "browser"),
+          }),
+        );
+      };
+      const layout = openSidebarNewTab(slots("browser"));
+      const region = await createRegion(layout, definitions(layout));
+      region.callbacks!.newTab = {
+        open: vi.fn(),
+        close: vi.fn(),
+        finishCloseAll: () => false,
+        openPanel: (slot) => {
+          const next = replaceSidebarNewTab(layout, openSlot(layout, slot), slot);
+          region.layout = next;
+          region.panelDefinitions = definitions(next);
+        },
+      };
+      await waitForSolid(() => expect(region.readPanelHost("browser")).toBeTruthy());
+      await region.awaitPanelCommit("browser");
+      const browser = Array.from(
+        root(region).querySelectorAll<HTMLButtonElement>(".side-panel-launcher__card"),
+      ).find((button) => button.textContent?.includes("Browser"));
+      browser!.click();
+      await waitForSolid(() =>
+        expect(root(region).querySelectorAll('button[aria-label^="Close tab:"]')).toHaveLength(2),
+      );
+      expect(native.messages().filter((message) => message.type === "open")).toEqual([
+        expect.objectContaining({ url: "about:blank", sessionKey: state.sessionKey }),
+      ]);
+    });
+  });
+
   it("keeps Browser available in the plus menu to create another hosted tab", async () => {
     const slot = "browser";
     const handleToggleRequest = vi.fn();
@@ -535,7 +590,8 @@ describe("chat sidebar region", () => {
     expect(menuItem?.textContent).toContain("Updated browser");
     menuItem!.click();
 
-    await waitForSolid(() => expect(region.callbacks?.openSlot).toHaveBeenCalledWith(slot));
+    await waitForSolid(() => expect(handleToggleRequest).toHaveBeenCalledOnce());
+    expect(region.callbacks?.openSlot).toHaveBeenCalledWith(slot);
     expect(region.callbacks?.openSlot).toHaveBeenCalledBefore(handleToggleRequest);
     expect(handleToggleRequest).toHaveBeenCalledWith(
       expect.objectContaining({

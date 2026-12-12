@@ -360,6 +360,10 @@ export async function readBrowserDashboardSessionOwners(): Promise<
   return [...dashboards, ...stopIntents];
 }
 
+export function isRetainedBrowserDashboardTab(tab: BrowserSessionTabRecord): boolean {
+  return tab.dashboard?.state === "active" || tab.dashboard?.state === "stopping";
+}
+
 /** Ordinary close commands cannot discard a dashboard's retained page. */
 export function findRetainedBrowserDashboardTab(
   targetId: string,
@@ -370,7 +374,7 @@ export function findRetainedBrowserDashboardTab(
     (tab) =>
       tab.nativeTargetId === targetId &&
       (!profile || tab.profile === profile || tab.profileAliases?.includes(profile)) &&
-      (tab.dashboard?.state === "active" || tab.dashboard?.state === "stopping"),
+      isRetainedBrowserDashboardTab(tab),
   );
 }
 

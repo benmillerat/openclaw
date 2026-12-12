@@ -37,6 +37,7 @@ import {
   deleteBrowserSessionTabIf,
   ensureBrowserSessionTabStoreReady,
   getOptionalBrowserSessionTabStore,
+  isRetainedBrowserDashboardTab,
   parseBrowserSessionTabRecord,
   parseBrowserDashboardStopIntent,
   sameBrowserSessionTabRecord,
@@ -217,6 +218,7 @@ export async function filterTrackedSessionBrowserTabs<
   params: Pick<SessionTabParams, "route" | "profile" | "authority"> & {
     sessionKey: string;
     tabs: readonly T[];
+    includeUntracked?: (tab: T) => boolean;
   },
 ): Promise<T[]> {
   const sessionKey = resolveBrowserSessionKey(params.sessionKey);
@@ -225,22 +227,33 @@ export async function filterTrackedSessionBrowserTabs<
   }
   const route = params.route ?? { kind: "browser-control" };
   const profile = normalizeOptionalLowercaseString(params.profile);
+  const retainedTargets = new Set<string>();
   const durableKeys = new Set<string>();
   const nativeIdentities = new Set<string>();
   if (!isVolatileRoute(route) && profile) {
     for (const record of await readDurableTabs(undefined, params.authority, { readOnly: true })) {
-      if (
-        record.sessionKey !== sessionKey ||
-        (record.profile !== profile && !record.profileAliases?.includes(profile))
-      ) {
+      if (record.profile !== profile && !record.profileAliases?.includes(profile)) {
+        continue;
+      }
+      if (isRetainedBrowserDashboardTab(record)) {
+        retainedTargets.add(record.nativeTargetId);
+        continue;
+      }
+      if (record.sessionKey !== sessionKey) {
         continue;
       }
       durableKeys.add(record.storageKey);
       nativeIdentities.add(browserSessionTabNativeIdentity({ ...record, profile }));
     }
   }
-  return params.tabs.filter((tab) =>
-    [tab.targetId, tab.tabId].some((targetId) => {
+  return params.tabs.filter((tab) => {
+    if (retainedTargets.has(tab.targetId)) {
+      return false;
+    }
+    if (params.includeUntracked?.(tab)) {
+      return true;
+    }
+    return [tab.targetId, tab.tabId].some((targetId) => {
       const identity = resolveInteractionIdentity({ sessionKey, route, profile, targetId });
       if (!identity) {
         return false;
@@ -261,8 +274,8 @@ export async function filterTrackedSessionBrowserTabs<
             }),
           ))
       );
-    }),
-  );
+    });
+  });
 }
 
 function upsertVolatile(
